@@ -13,7 +13,7 @@ RUN mkdir -p /opt/fluvgeo /opt/ra && \
     tar -xzf /tmp/ra.tgz --strip-components=1 -C /opt/ra && rm /tmp/fg.tgz /tmp/ra.tgz
 WORKDIR /srv/lab
 COPY ipswich-corridor.tif ipswich-corridor.geojson ./
-COPY integration/terrain.py ./
+COPY integration/*.py ./
 RUN python3 terrain.py ipswich-corridor.tif ipswich-corridor.geojson /opt/ipswich
 COPY integration/*.R ./
 RUN Rscript check.R

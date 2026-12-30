@@ -19,11 +19,16 @@ ui <- fluidPage(
   h3("Choose a transect"),
   sliderInput("station","Distance downstream of US 1 (m)",100,19900,11500,step=100),
   sliderInput("rise","Height above center cell (m)",.1,2,.5,step=.1),
+  checkboxInput("adaptive","Extend transects to dry ground",TRUE),
   actionButton("apply","Calculate both models"),
-  hr(),p("Apply changes to update both results. Each transect spans 50 m on either side of the mapped centerline."),
-  downloadButton("download","Section CSV"),br(),br(),downloadButton("metrics","Results CSV")),
+  hr(),p("Apply changes to update both results. Start at 50 m per side. Each side can extend to 500 m, stopping at dry ground, the terrain edge or another crossing of the mapped channel."),
+  downloadButton("download","Section CSV"),br(),br(),downloadButton("metrics","Results CSV"),hr(),downloadButton("reachCSV","Reach CSV"),br(),br(),downloadButton("bendCSV","Bend CSV")),
  mainPanel(div(class="panelBox",
-  textOutput("caption"),plotOutput("section",height=270),
+  h3("Channel profile and bends"),uiOutput("reachInfo"),
+  plotOutput("long",height=215),plotOutput("plan",height=320),
+  textOutput("bendInfo"),
+  p("Slope uses DEM elevations along the channel. Bridges and water surfaces can bias it. Sinuosity divides channel length by endpoint distance. Bends are estimated from a smoothed centerline without surveyed banks."),
+  hr(),textOutput("caption"),plotOutput("section",height=270),
   h3("fluvgeo \u00b7 sampled cross section"),uiOutput("fg"),
   textOutput("banks"),uiOutput("ratios"),p("The gold line is the flood-prone trial at twice the selected rise. Ratios are withheld if either endpoint is wet at the relevant level. This scenario does not identify field bankfull."),
   h3("River Architect \u00b7 local terrain"),uiOutput("ra"),plotOutput("pools",height=315),
@@ -37,20 +42,50 @@ server <- function(input,output,session){
   req(input$station,input$rise)
   s <- as.integer(input$station)
   stopifnot(s %in% surfaces$chainage,is.finite(input$rise),input$rise>=.1,input$rise<=2)
-  p <- section_at(s)
+  p <- section_at(s,input$rise,!identical(input$adaptive,FALSE))
   dims <- dimensions(p,input$rise)
   local <- surface_at(s,dims$elevation_m)
   list(s=s,p=p,d=dims,v=local$stats,grid=local$grid)
  },ignoreNULL=FALSE)
  box <- function(title,value,unit) div(class="measure",title,tags$b(if(is.na(value)) "Unresolved" else sprintf("%.2f %s",value,unit)))
- output$caption <- renderText({r<-result();sprintf("Section %d m  /  Plane elevation %.2f m",r$s,r$d$elevation_m)})
+ reach <- reactive(reaches[findInterval(result()$s,reaches$start_m),])
+ bend <- reactive(bends[which.min(abs(bends$apex_m-result()$s)),])
+ output$reachInfo <- renderUI({
+  a<-reach()
+  tagList(strong(sprintf("Reach %.2f to %.2f km",a$start_m/1000,a$end_m/1000)),
+  div(class="results",box("Downstream slope",a$slope_pct,"%"),box("Reach sinuosity",a$sinuosity,""),box("Full corridor sinuosity",overall$sinuosity,"")))
+ })
+ output$long <- renderPlot({
+  par(mar=c(4,4,1,1))
+  plot(profile$station/1000,profile$elevation,type="l",col="#006659",xlab="Distance from US 1 (km)",ylab="Elevation (m)",las=1)
+  abline(v=c(reach()$start_m,reach()$end_m)/1000,lty=3)
+  abline(v=result()$s/1000,col="#bc5715",lwd=2)
+ })
+ output$plan <- renderPlot({
+  b<-bend();s<-result()$s
+  q<-subset(profile,station>=min(s,b$start_m)-100 & station<=max(s,b$end_m)+100)
+  par(mar=c(2,1,2,1))
+  plot(q$east,q$north,asp=1,type="l",lwd=3,col="#146b78",axes=FALSE,xlab="",ylab="",main="Nearest bend  /  North up")
+  k<-match(c(b$start_m,b$apex_m,b$end_m),q$station)
+  lines(q$east[k[c(1,3)]],q$north[k[c(1,3)]],lty=2,col="#765894",lwd=2)
+  points(q$east[k],q$north[k],pch=21,bg="#f2b551",cex=1.4)
+  points(q$east[q$station==s],q$north[q$station==s],pch=3,cex=2,lwd=2)
+  mtext("Cross = section center    /    Gold = bend apices    /    Dashed = wavelength",1,line=.35,cex=.76)
+ })
+ output$bendInfo <- renderText({
+  b<-bend()
+  sprintf("Apex at %.2f km, turning %s downstream. Wavelength %.0f m, apex offset %.0f m, local radius %.0f m.",b$apex_m/1000,if(b$turn>0)"left" else "right",b$wavelength_m,b$apex_offset_m,b$radius_m)
+ })
+ output$reachCSV <- downloadHandler("Ipswich-reaches.csv",function(file)write.csv(reaches,file,row.names=FALSE))
+ output$bendCSV <- downloadHandler("Ipswich-bends.csv",function(file)write.csv(bends,file,row.names=FALSE))
+ output$caption <- renderText({r<-result();sprintf("Section %d m  /  Span %.0f m  /  Plane %.2f m",r$s,r$d$span_m,r$d$elevation_m)})
  output$section <- renderPlot({
   r<-result();p<-r$p;z<-r$d$elevation_m
   par(mar=c(4,4.5,1,1))
   plot(p$offset,p$elevation,type="n",ylim=range(c(p$elevation,z,r$d$flood_plane_m))+c(-.1,.1),
     xlab="Offset (m)",ylab="DEM elevation (m)",las=1,bty="l")
   grid(col="#e5ecea")
-  x<-seq(-50,50,length.out=1001);y<-approx(p$offset,p$elevation,x)$y
+  x<-seq(min(p$offset),max(p$offset),length.out=2001);y<-approx(p$offset,p$elevation,x)$y
   polygon(c(x,rev(x)),c(pmin(y,z),rep(z,length(x))),col="#91dadd",border=NA)
   abline(h=r$d$flood_plane_m,col="#be7511",lty=3,lwd=2)
   abline(h=z,col="#176e94",lty=2,lwd=2)
@@ -62,8 +97,8 @@ server <- function(input,output,session){
  })
  output$banks <- renderText({
   r<-result()
-  if(any(r$p$elevation[c(1,nrow(r$p))]<=r$d$elevation_m))
-   "Water reaches a section edge. Bank width is unresolved. fluvgeo counts wet samples times spacing, so sampled width can exceed the 100 m span."
+  if(!r$d$bounded)
+   "Insufficient dry ground at a trial edge. Width is unresolved. Sampled width can exceed section span."
   else "Sampled width counts all wet stations, including isolated lows."
  })
  output$ratios <- renderUI({

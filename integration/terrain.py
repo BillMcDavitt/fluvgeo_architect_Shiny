@@ -3,7 +3,8 @@ import csv, json, sys
 from pathlib import Path
 import numpy as np
 from pyproj import Transformer
-from shapely.geometry import shape
+from shapely.geometry import shape, LineString
+from reach import measure
 from shapely.ops import transform
 from riverarchitect import raster, volume
 
@@ -35,6 +36,7 @@ def prepare(dem, route, dest):
     if not (19970 < line.length < 19980 and valid == {10:144514,1:14226134}[dx]):
         raise ValueError("Unexpected corridor or terrain mask")
     inv = ~profile["transform"]
+    measure(line,z,inv,dest)
     records, summary, windows = [], [], {}
     for s in range(100, 20000, 100):
         center = line.interpolate(s)
@@ -45,10 +47,20 @@ def prepare(dem, route, dest):
             c,r = inv * (x,y)
             return int(np.floor(r)), int(np.floor(c))
         r,c = cell(center.x,center.y)
-        offsets = np.arange(-50,51,dx)
-        heights = np.array([z[cell(*(np.array([center.x,center.y])+normal*i))] for i in offsets])
-        if not np.isfinite(heights).all():
-            continue
+        origin=np.array([center.x,center.y])
+        samples={0:z[r,c]}
+        for side in (-1,1):
+            ray=LineString([origin,origin+side*normal*500])
+            hits=ray.intersection(line)
+            distances=[center.distance(pt) for pt in getattr(hits,'geoms',[hits]) if not pt.is_empty]
+            limit=min([d for d in distances if d>0.01]+[501])
+            for dist in np.arange(dx,501,dx):
+                if dist>=limit:break
+                i,j=cell(*(origin+normal*side*dist))
+                if not (0<=i<z.shape[0] and 0<=j<z.shape[1] and np.isfinite(z[i,j])):break
+                samples[side*dist]=z[i,j]
+        offsets=sorted(samples)
+        heights=[samples[i] for i in offsets]
         # Fixed local reference for both engines. No hydraulic connectivity implied.
         plane = float(z[r,c])+0.5
         radius = int(50/dx)

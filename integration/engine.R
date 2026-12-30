@@ -10,7 +10,26 @@ if (requireNamespace("fluvgeo", quietly=TRUE)) {
 root <- Sys.getenv("IPSWICH_DATA","/opt/ipswich")
 sections <- read.csv(file.path(root,"sections.csv"))
 surfaces <- read.csv(file.path(root,"surfaces.csv"))
-section_at <- function(s) sections[sections$chainage==s,]
+read_layer <- function(name) read.csv(file.path(root,paste0(name,".csv")))
+reaches <- read_layer("reaches")
+overall <- read_layer("overall")
+bends <- read_layer("bends")
+profile <- read_layer("profile")
+section_at <- function(s,rise=.5,adaptive=TRUE) {
+  p <- sections[sections$chainage==s,]
+  threshold <- p$elevation[p$offset==0]+2*rise
+  limit <- function(side) {
+    d <- side*p$offset
+    z <- p$elevation[order(d)]
+    d <- sort(d)
+    if(!adaptive) return(min(50,max(d)))
+    for(i in which(d>=50)){
+      if(all(z[d>=d[i]-10 & d<=d[i]]>threshold))return(d[i])
+    }
+    max(d)
+  }
+  p[p$offset >= -limit(-1) & p$offset <= limit(1),]
+}
 dimensions <- function(p, rise) {
   z <- p$elevation / 0.3048
   base <- z[p$offset==0]
@@ -23,14 +42,18 @@ dimensions <- function(p, rise) {
   # Tied minimum DEM samples can yield duplicate rows with identical dimensions.
   r <- metrics_at(pts,"Ipswich",1L,100+rise/.3048)[1,]
   ends <- p$elevation[c(1,nrow(p))]
-  bounded <- all(ends > base*.3048+rise)
-  fp <- all(ends > base*.3048+2*rise)
+  dry <- function(level) {
+    x <- p$offset
+    min(x)<=-10 && max(x)>=10 && all(p$elevation[x<=min(x)+10 | x>=max(x)-10]>level)
+  }
+  bounded <- dry(base*.3048+rise)
+  fp <- dry(base*.3048+2*rise)
   data.frame(width_m=r$xs_width*.3048,mean_depth_m=r$xs_depth*.3048,
     area_m2=r$xs_area*.3048^2,elevation_m=r$bankfull_elev*.3048,
     flood_plane_m=r$floodprone_elev*.3048,flood_width_m=r$fp_width*.3048,
     flood_area_m2=r$fp_area*.3048^2,width_depth=if(bounded)r$xs_width_depth_ratio else NA_real_,
     entrenchment=if(fp)r$xs_entrenchment_ratio else NA_real_,
-    bounded=bounded,flood_bounded=fp)
+    bounded=bounded,flood_bounded=fp,start_offset_m=min(p$offset),end_offset_m=max(p$offset),span_m=diff(range(p$offset)))
 }
 surface_at <- function(s,plane) {
   out <- system2(Sys.getenv("PYTHON","python3"),
