@@ -1,0 +1,6 @@
+*
+!integration/
+!integration/**
+!ipswich.js
+!ipswich-corridor.geojson
+!ipswich-corridor.tif

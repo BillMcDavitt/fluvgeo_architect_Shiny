@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: fluvgeo-architect-21
+    runtime: docker
+    plan: free
+    branch: host-v21
+    autoDeployTrigger: off
+    dockerfilePath: ./integration/Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: "3838"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: GDAL_CACHEMAX
+        value: "32"
