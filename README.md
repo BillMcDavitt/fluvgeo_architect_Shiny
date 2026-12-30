@@ -2,6 +2,19 @@
 
 [Open the workbench](https://billmcdavitt.github.io/fluvgeo_architect_Shiny/)
 
+## Version 0.6 · Hydrology at Ipswich River near Ipswich, MA
+
+Select **Hydrology** to inspect the example without downloading terrain. The tab stays tied to [USGS 01102000](https://waterdata.usgs.gov/monitoring-location/USGS-01102000/) when the map moves. The unit selector changes plots and exports. Move the pointer over a plot or use its slider to read individual observations. The site includes the following USGS snapshots in ipswich.js.
+
+* [Daily mean discharge](https://api.waterdata.usgs.gov/ogcapi/v0/collections/daily/items?monitoring_location_id=USGS-01102000&statistic_id=00003&datetime=2015-10-01/2025-09-30&limit=5000&f=json&parameter_code=00060), water years 2016–2025. All 3,653 daily values are approved, including 111 qualified as estimated and eight zeros. The calendar date is the USGS observation date.
+* [Gage height](https://api.waterdata.usgs.gov/ogcapi/v0/collections/continuous/items?monitoring_location_id=USGS-01102000&parameter_code=00065&limit=10000&f=json&datetime=2024-01-01T00:00:00Z/2024-01-31T23:59:59Z), January 2024 UTC. 2,976 approved 15-minute values. Daily flow and gage height have independent date controls, with fresh requests of up to 4,000 days or 31 days respectively. Missing data are omitted. Partial paginated responses are rejected. Exports preserve approval and qualification information.
+* [USGS annual peaks](https://nwis.waterdata.usgs.gov/nwis/peak?site_no=01102000&agency_cd=USGS&format=rdb) retrieved December 29, 2026. One peak per water year, 1931–2025. All 95 carry code 5 (unknown influence of regulation or diversion), four also have code 2 (estimated). Associated stages can be absent. Peak codes are included in CSV.
+* [Shift-adjusted rating 35](https://api.waterdata.usgs.gov/stac-files/ratings/USGS.01102000.exsa.rdb), December 21, 2026 snapshot. Uses the expanded stage and discharge columns directly with linear interpolation between adjacent entries from 2.00 to 10.70 ft. No second shift is applied. The rating is provisional and may change. It is not an official historical reconstruction or a real-time forecast.
+
+Daily duration and peak frequency use descending plotting positions p = rank/(n+1). Ties occupy consecutive ranks. Q10, Q50, Q90 and the 2-, 5-, 10-, 25- and 50-year peaks interpolate linearly in p, with T = 1/p for annual peaks. The 100-year estimate exceeds the empirical range. Do not use these descriptive results for engineering design or flood warnings.
+
+Use **Get terrain** in the Ipswich example, then **Compare with gage** under Bankfull scenarios. The closest generated section center within 100 m is used only if both bank crossings exist. Check horizontal and vertical alignment independently. The USGS gage/land-surface altitude (19.83 ft NAVD88) is an editable assumption about zero, not an independently verified datum transfer. After opt-in, the app subtracts that zero from scenario elevation and looks up hypothetical discharge. Exceedance percentages count observations at or above the threshold in each displayed series independently. Instantaneous peaks, gage readings and daily means represent different time scales. The tool does not verify bankfull stage.
+
 ## Version 0.5 · Bankfull scenarios and units
 
 Start with **Get terrain**, then scroll below River profiles to **Bankfull scenarios**. The Ipswich starting scenario is 1 m (3.28 ft) above a least-squares line through the centerline DEM profile. This is a trial height, not observed bankfull stage. Use the slider, inspect individual sections, toggle detrending and download the reach CSV. Review apparent benches against field and hydraulic evidence. The widening check reports the change in connected width between 0.1 m below and above the candidate.

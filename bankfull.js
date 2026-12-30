@@ -84,7 +84,7 @@ function initBank(select,download){
  $('bfList').innerHTML=all.map((t,i)=>'<tr><td><button data-idx="'+i+'" aria-pressed="'+(index===i)+'">'+t.id+'</button></td><td>'+fmt(t.width)+'</td><td>'+fmt(t.wd,0)+'</td><td>'+fmt(t.er,0)+'</td><td>'+t.status+'</td></tr>').join('')
  }
  function setHeight(m){
- offset=m;all=results.sections.map(r=>assess(r,trend,m));render()
+ offset=m;all=results.sections.map(r=>({...assess(r,trend,m),center:r.center}));window.dispatchEvent(new CustomEvent('scenariochange',{detail:all}));render()
  }
  $('bfList').onclick=e=>{if(e.target.dataset.idx!=null)select(+e.target.dataset.idx)}
  $('bfBack').onclick=()=>select(index-1)
