@@ -67,6 +67,23 @@ function initMap(){
  replace(L.polygon([[42.6613,-70.8975],[42.6616,-70.8925],[42.6602,-70.8898],[42.6582,-70.8908],[42.6579,-70.8965]],style))
  examplePending=true;map.fitBounds(boundary.getBounds(),{padding:[28,28]})
  }
+ $('corridor').onclick=async()=>{
+ if(boundary&&!confirm('Replace the current study area with the US 1 to County Street corridor?'))return
+ const prior=boundary
+ $('corridor').disabled=true
+ try{
+ const r=await fetch('ipswich-corridor.geojson')
+ if(!r.ok)throw Error()
+ const [area,channel]=(await r.json()).features
+ if(prior!==boundary||tool)return
+ stop();choose(null)
+ const polygon=L.geoJSON(area).getLayers()[0]
+ polygon.corridor=true
+ replace(polygon);choose(channel)
+ map.fitBounds(polygon.getBounds(),{padding:[24,24]});refresh()
+ }catch{say('Could not load the corridor. Please retry.')}
+ finally{$('corridor').disabled=false}
+ }
  $('search').onsubmit=async e=>{
  e.preventDefault()
  const q=$('where').value.trim()
@@ -88,9 +105,11 @@ function initMap(){
  const signature=JSON.stringify(boundary?.getLatLngs())
  if(previousRing!==signature){queryId++;stations.clearLayers();$('sites').textContent='';previousRing=signature}
  $('gages').disabled=!boundary||!!tool||!!boundary?.editing?.enabled()
+ $('corridorInfo').hidden=!boundary?.corridor
  terrain(boundary,!!tool&&!drawingLine||!!boundary?.editing?.enabled())
  for(const id of ['clear','edit'])$(id).disabled=!boundary
  $('exportGeo').disabled=!boundary&&!selected||!!tool
+ if(boundary?.corridor)$('edit').disabled=true
  let area=boundary?L.GeometryUtil.geodesicArea(boundary.getLatLngs()[0]):0
  $('readout').textContent=boundary?(unitName()==='m'?(area/10000).toFixed(3)+' ha (approx.)':(area/4046.85642).toFixed(3)+' acres (approx.)'):'No boundary yet'
  }

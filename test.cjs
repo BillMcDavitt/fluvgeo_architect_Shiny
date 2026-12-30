@@ -178,3 +178,12 @@ for(const h of new Set(stage.map(r=>r[1]))){
  assert.equal(jan14[count].frequency,100*count/stage.length)
 }
 console.log('Connectivity, repeated levels, separate wet periods and January frequencies passed')
+
+const fsCorridor=require('fs')
+const corridor14=JSON.parse(fsCorridor.readFileSync('ipswich-corridor.geojson','utf8')).features
+const outline14=corridor14[0].geometry.coordinates[0],river14=corridor14[1].geometry.coordinates
+assert.deepEqual(outline14[0],outline14.at(-1))
+assert.deepEqual(river14[0],[-70.94779201,42.62526313])
+assert.deepEqual(river14.at(-1),[-70.83522105,42.67890679])
+assert(fsCorridor.statSync('ipswich-corridor.tif').size>100000)
+console.log('Corridor endpoints, boundary closure and terrain asset passed')

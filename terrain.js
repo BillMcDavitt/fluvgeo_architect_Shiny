@@ -31,7 +31,7 @@ function shade(z,i,w,sx,sy){
  return Math.max(0,(.707107+.5*(gx+gy))/Math.hypot(1,gx,gy))
 }
 function initTerrain(map,notify=()=>{}){
- let ring,key,overlay,dem,serial=0,editing=false
+ let preset=false,priorResolution,ring,key,overlay,dem,serial=0,editing=false
  const status=t=>$('progress').textContent=t
  function reset(){
  serial++;dem=null;notify(null);overlay?.remove();overlay=null
@@ -52,7 +52,8 @@ function initTerrain(map,notify=()=>{}){
  const bbox=[west,south,east,north].join(',')
  status('Locating USGS 3DEP tiles…')
  let urls=[]
- if(fine){
+ if(preset)urls=['ipswich-corridor.tif']
+ else if(fine){
  if((east-west)*Math.cos(midY*Math.PI/180)>.04||north-south>.04)throw Error('For large areas choose ~10 m or reduce the boundary.')
  // National Map catalog, newest matching project first.
  try{
@@ -69,7 +70,7 @@ function initTerrain(map,notify=()=>{}){
  for(const url of new Set(urls.slice(0,8))){
  if(id!==serial)return
  status('Reading the elevation window from USGS…')
- const t=await GeoTIFF.fromUrl(url,{blockSize:65536,allowFullFile:false})
+ const t=preset?await GeoTIFF.fromArrayBuffer(await (await fetch(url)).arrayBuffer()):await GeoTIFF.fromUrl(url,{blockSize:65536,allowFullFile:false})
  const image=await t.getImage(),keys=image.getGeoKeys(),epsg=keys.ProjectedCSTypeGeoKey||keys.GeographicTypeGeoKey
  const zone=epsg%100
  if(epsg!==4269&&![269,326].includes(Math.floor(epsg/100)))continue
@@ -77,23 +78,25 @@ function initTerrain(map,notify=()=>{}){
  const tr=proj4('EPSG:4326',crs)
  const pts=ring.map(p=>tr.forward(p)),xx=pts.map(p=>p[0]),yy=pts.map(p=>p[1])
  const [ox,oy]=image.getOrigin(),[dx,neg]=image.getResolution(),dy=-neg
- const x=Math.floor((Math.min(...xx)-ox)/dx),y=Math.floor((oy-Math.max(...yy))/dy)
- const x2=Math.ceil((Math.max(...xx)-ox)/dx),y2=Math.ceil((oy-Math.min(...yy))/dy)
+ const x=preset?0:Math.floor((Math.min(...xx)-ox)/dx),y=preset?0:Math.floor((oy-Math.max(...yy))/dy)
+ const x2=preset?image.getWidth():Math.ceil((Math.max(...xx)-ox)/dx),y2=preset?image.getHeight():Math.ceil((oy-Math.min(...yy))/dy)
  if(x<0||y<0||x2>image.getWidth()||y2>image.getHeight())continue
  const w=x2-x,h=y2-y,left=ox+x*dx,top=oy-y*dy
- if(w*h>4000000||Math.max(w,h)>4096||w*h*pts.length>150000000)throw Error('Reduce or simplify the boundary. Maximum 4 million cells.')
+ if(w*h>4000000||Math.max(w,h)>4096||!preset&&w*h*pts.length>150000000)throw Error('Reduce or simplify the boundary. Maximum 4 million cells.')
  const [z]=await image.readRasters({window:[x,y,x2,y2],samples:[0]})
  if(id!==serial)return
  let min=Infinity,max=-Infinity,count=0,holes=0
  const nodata=image.getGDALNoData()
  for(let j=0;j<h;j++)for(let k=0;k<w;k++){
  const i=j*w+k
- if(!inside(left+(k+.5)*dx,top-(j+.5)*dy,pts))z[i]=ND
+ if(preset&&z[i]===ND)continue
+ if(!preset&&!inside(left+(k+.5)*dx,top-(j+.5)*dy,pts))z[i]=ND
  else if(!Number.isFinite(z[i])||z[i]===nodata||z[i]<-12000){holes++;z[i]=ND}
  else{min=Math.min(min,z[i]);max=Math.max(max,z[i]);count++}
  }
  if(!count)continue
- dem={w,h,left,top,dx,dy,epsg,z,min,max,tr,midY}
+ dem={corridor:preset,w,h,left,top,dx,dy,epsg,z,min,max,tr,midY}
+ $('sourceDEM').textContent=preset?'Corridor GeoTIFF ↓':'Source tile ↗'
  $('sourceDEM').href=url
  $('metadata').textContent=w+' × '+h+' cells · EPSG '+epsg+' · NoData −9999'
  $('detailsDEM').hidden=false;$('render').disabled=$('tif').disabled=false
@@ -145,6 +148,13 @@ function initTerrain(map,notify=()=>{}){
  setTimeout(()=>URL.revokeObjectURL(a.href),5000)
  }
  return (layer,busy)=>{
+ const use=!!layer?.corridor
+ if(use!==preset){
+ if(use)priorResolution=$('resolution').value
+ $('resolution').value=use?'10':priorResolution
+ $('resolution').disabled=use
+ preset=use;key=null
+ }
  const next=layer?.toGeoJSON(10).geometry.coordinates[0]
  const signature=JSON.stringify(next)
  if(signature!==key||busy!==editing){ring=next;key=signature;editing=busy;reset()}

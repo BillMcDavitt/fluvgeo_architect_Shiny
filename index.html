@@ -14,6 +14,8 @@ header{flex-wrap:wrap}header button{background:transparent;color:white;border:1p
 <main id="mapview"><small>FLUVIAL GEOMORPHOLOGY &nbsp; / &nbsp; 1.4</small><h1>Study area</h1>
 <div class="layout"><aside>
 <form id="search"><label for="where">Address or latitude, longitude</label><input id="where" placeholder="42.659817, -70.893661" required maxlength="220"><div id="tools"><button id="find">Find location</button><button type="button" id="home">Ipswich example</button></div></form>
+<button id="corridor" style="margin:10px 0">US 1 to County Street</button>
+<p id="corridorInfo" hidden>12.4 river miles · 200 ft each side, widened around Ipswich River Wildlife Sanctuary. Get terrain loads the 10 m overview. The single fitted slope and gage scenario are unsuitable for this entire reach. Use the short Ipswich example for event maps.</p>
 <label for="base">Basemap</label><select id="base"><option>Street map</option><option>Aerial imagery</option><option>USGS topographic</option></select>
 <hr><h2>Study boundary</h2>
 <p>Draw on the map or import a GeoJSON polygon.</p>
@@ -348,6 +350,6 @@ $('reset').click();unitsChanged()
 <script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/proj4@2.12.1/dist/proj4.js"></script>
 <script src="ipswich.js"></script><script src="hydrology.js?v=10"></script><script src="bankfull.js?v=08"></script>
-<script src="rem.js?v=14"></script><script src="profiles.js?v=09"></script>
-<script src="terrain.js?v=06"></script>
-<script src="regional.js?v=07"></script><script src="sensitivity.js?v=08"></script><script src="map.js?v=07"></script></html>
+<script src="rem.js?v=14"></script><script src="profiles.js?v=14c"></script>
+<script src="terrain.js?v=14c"></script>
+<script src="regional.js?v=07"></script><script src="sensitivity.js?v=08"></script><script src="map.js?v=14c"></script></html>

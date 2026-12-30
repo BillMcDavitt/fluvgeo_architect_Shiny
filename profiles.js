@@ -2,7 +2,7 @@
 function extractProfiles(d,geometry,spacing,length,reverse=false){
  if(!Number.isFinite(spacing)||!Number.isFinite(length)||spacing<1||length<2||length>5000)throw Error(typeof dist==='function'?'Use spacing ≥ '+dist(1)+' and section length from '+dist(2)+' to '+dist(5000):'Invalid spacing or length.')
  const geo=d.epsg===4269,scaleX=geo?111320*Math.cos(d.midY*Math.PI/180):1,scaleY=geo?111130:1
- const sx=d.dx*scaleX,sy=d.dy*scaleY,step=geo?10:1
+ const sx=d.dx*scaleX,sy=d.dy*scaleY,step=geo||d.corridor?10:1
  const project=p=>{const [x,y]=d.tr.forward(p.slice(0,2));return [(x-d.left)*scaleX,(y-d.top)*scaleY]}
  const back=([x,y])=>d.tr.inverse([x/scaleX+d.left,y/scaleY+d.top])
  function elevation([x,y]){
@@ -85,7 +85,7 @@ function initProfiles(map){
  const layer=L.layerGroup().addTo(map)
  let dem,reach,results,lines=[],index=0
  const bank=initBank(select,download)
- let spacingM=25,spanM=120
+ let savedSpacing,spacingM=25,spanM=120
  function labels(){
  for(const [id,v,min,max] of [['spacing',spacingM,1,Infinity],['span',spanM,2,5000]]){
  const el=$(id);el.min=min*factor();if(isFinite(max))el.max=max*factor()
@@ -174,5 +174,5 @@ function initProfiles(map){
  download('profile-lines.geojson',JSON.stringify({type:'FeatureCollection',features}),'application/geo+json')
  }
  labels();clear()
- return {terrain(d){dem=d;clear();if(d&&reach)generate()},reach(f){reach=f;clear();if(dem&&f)generate()}}
+ return {terrain(d){dem=d;clear();if(d?.corridor&&savedSpacing===undefined){savedSpacing=spacingM;spacingM=Math.max(100,spacingM);labels()}else if(!d?.corridor&&savedSpacing!==undefined){spacingM=savedSpacing;savedSpacing=undefined;labels()}if(d&&reach)generate()},reach(f){reach=f;clear();if(dem&&f)generate()}}
 }

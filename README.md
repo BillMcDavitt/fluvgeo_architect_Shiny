@@ -2,6 +2,12 @@
 
 [Open the workbench](https://billmcdavitt.github.io/fluvgeo_architect_Shiny/)
 
+## Version 1.4 review and terrain example
+
+[Repository comparison](REVIEW.md) · [Ipswich corridor data and methods](CORRIDOR.md)
+
+In Study area select **US 1 to County Street → Get terrain** for a 12.41-mile overview. The original gage example remains the default.
+
 ## Version 1.4 · Floodplain connectivity and frequency
 
 Ipswich River near USGS 01102000 · January 2024 UTC
