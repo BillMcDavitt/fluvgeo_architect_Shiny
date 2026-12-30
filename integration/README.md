@@ -2,6 +2,17 @@
 
 This branch adds a local Docker Compose service. The public Version 1.4 site remains on main. No commercial services, keys, uploads or external hosting are configured.
 
+## Version 1.7 | Reach bankfull scenarios and floodplain connectivity
+
+Choose a station and a trial rise above the center cell. Apply to selected reach updates that reach and the selected section. The comparison table and 20 reaches CSV retain the last applied rise and section mode for each reach until the session ends. Changing reaches does not restore the input controls. Check the values before applying. Each reach starts at 0.5 m and adaptive sampling. The individual reach CSV includes all its transects and margin flags.
+
+* The 199 stations are assigned to 20 downstream reaches, with boundary stations assigned to the reach starting there. fluvgeo geometry is summarized by medians over sections with dry margins. Hydraulic depth is area divided by sampled width. Flood width and entrenchment require dry margins at twice the rise. Review usable counts before comparing reaches. A single section may determine a median.
+* Each valid terrain cell belongs to the reach of the nearest 10 m centerline sample. Reference elevation at that sample is interpolated between section center cells 100 m apart, holding the outermost reference constant beyond the first and last stations. Adding the reach rise or twice that rise produces the two trial surfaces. The input is a scenario, not an automated bankfull identification.
+* River Architect disconnected_mask uses four neighbors and wet cells touched by the mapped centerline as targets. Reach boundaries, the DEM mask and terrain barriers block paths. At both levels the calculation includes the channel. Added area is the increase in connected area. Reconnected area is the subset that was low but isolated at the lower level. The map is sampled for display. Area totals use all cells exactly once per level, unlike the separate local volume windows.
+* This is a terrain screen. A generalized centerline, DEM water surfaces, bridges, clipped margins and omitted connections outside each reach can distort the results. No water routing, storage or continuity between reaches is modeled. Coarse edge cells cover a different total area than the 1 m grid.
+
+Build checks create bankfull.csv with the default 20 scenarios. The existing 1 m instructions also generate these summaries.
+
 ## Version 1.6 | Shear stress, stream power and sediment mobility
 
 Set the trial rise, flow, D84 and critical Shields number, then calculate. Results CSV includes all inputs and outputs for the selected section. The browser does not infer a rating curve, measured grain size or observed discharge. The defaults (0.5 m rise, 10 m³/s, 16 mm D84 and 0.045 critical Shields) illustrate sensitivity only.

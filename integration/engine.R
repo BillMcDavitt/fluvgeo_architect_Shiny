@@ -97,3 +97,31 @@ hydraulics <- function(d,slope_pct,q,grain,critical) {
     velocity_shear_pa=ra[,1],shields84=ra[,2],
     mobility_ratio=ra[,2]/critical,threshold_met=ra[,2]>=critical)
 }
+
+coverage <- read_layer("coverage")
+station_reach <- findInterval(surfaces$chainage,reaches$start_m)
+bank_geometry <- function(i,d,adaptive=TRUE) {
+  safe <- function(x) if(length(x)) median(x) else NA_real_
+  b <- d$bounded
+  f <- d$flood_bounded
+  data.frame(start_m=reaches$start_m[i],end_m=reaches$end_m[i],adaptive=adaptive,
+    sections=nrow(d),usable=sum(b),flood_usable=sum(f),
+    median_width_m=safe(d$width_m[b]),median_hydraulic_depth_m=safe(d$area_m2[b]/d$width_m[b]),
+    median_area_m2=safe(d$area_m2[b]),median_width_depth=safe(d$width_depth[b]),
+    median_flood_width_m=safe(d$flood_width_m[f]),median_entrenchment=safe(d$entrenchment[f]))
+}
+reach_trial <- function(i,rise,adaptive) {
+  ss <- surfaces$chainage[station_reach==i]
+  d <- do.call(rbind,lapply(ss,function(s) dimensions(section_at(s,rise,adaptive),rise)))
+  lines <- system2(Sys.getenv("PYTHON","python3"),
+    c("floodplain.py",shQuote(root),as.integer(i),sprintf("%.6f",rise)),stdout=TRUE)
+  stopifnot(is.null(attr(lines,"status")))
+  a <- scan(text=lines[1],quiet=TRUE)
+  stopifnot(length(a)==11,a[1]==i,a[10]*a[11]<=490000)
+  grid <- scan(text=paste(lines[-1],collapse="\n"),quiet=TRUE)
+  stopifnot(length(grid)==a[10]*a[11])
+  summary <- coverage[i,,drop=FALSE]
+  summary[1,] <- as.list(a[1:9])
+  list(summary=cbind(summary,bank_geometry(i,d,adaptive)),
+       grid=matrix(grid,a[10],a[11],byrow=TRUE),details=data.frame(chainage_m=ss,d))
+}

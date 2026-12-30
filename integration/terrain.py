@@ -81,6 +81,9 @@ def prepare(dem, route, dest):
             w=csv.writer(f)
             w.writerow(header.split(','))
             w.writerows(rows)
+    from floodplain import prepare_reaches, baseline
+    prepare_reaches(z,profile,line,dest,summary)
+    baseline(dest)
     np.savez(dest/"windows.npz", **windows)
     print(f"River Architect | {dx:g} m | {valid} cells | {len(summary)} complete sections",flush=True)
 

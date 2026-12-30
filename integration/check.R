@@ -32,3 +32,15 @@ stopifnot(abs(probe$slope_shear_pa[1]-19.61)<.05,abs(probe$power_W_per_m[1]-98)<
  abs(probe$unit_power_W_per_m2[1]-19.6)<1e-6,is.na(probe$slope_shear_pa[2]))
 write.csv(cbind(surfaces,metrics,h),file.path(root,"hydraulics.csv"),row.names=FALSE)
 print(table(h$threshold_met,useNA="always"))
+
+baseline <- cbind(coverage,do.call(rbind,lapply(1:20,function(i)
+  bank_geometry(i,metrics[station_reach==i,]))))
+stopifnot(sum(baseline$sections)==199,sum(baseline$usable)==sum(metrics$bounded),
+ all(baseline$added_ha>=baseline$reconnected_ha),
+ all(baseline$isolated_ha>=baseline$reconnected_ha),
+ max(abs(baseline$high_connected_ha-baseline$connected_ha-baseline$added_ha))<1e-7,
+ abs(sum(baseline$mapped_ha)-if(surfaces$resolution[1]==1)1422.6134 else 1445.14)<.001)
+trial <- reach_trial(12,.5,TRUE)
+stopifnot(isTRUE(all.equal(as.numeric(unlist(trial$summary[1,1:9])),as.numeric(unlist(coverage[12,])),tolerance=1e-6)))
+write.csv(baseline,file.path(root,"bankfull.csv"),row.names=FALSE)
+cat("20 non-overlapping reach summaries passed\n")

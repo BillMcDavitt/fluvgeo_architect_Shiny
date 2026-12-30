@@ -1,5 +1,6 @@
 library(shiny)
 source("engine.R")
+detailsBox <- function() tags$details(tags$summary("Compare all 20 reaches"),div(style="overflow:auto",tableOutput("comparison")))
 ui <- fluidPage(
  tags$head(tags$style(HTML("
  body{background:#f3f6f4;color:#143842;font:16px/1.55 system-ui}
@@ -12,24 +13,32 @@ ui <- fluidPage(
  .measure{flex:1;background:#e7f4ee;padding:14px;border-radius:8px;min-width:130px}
  .measure b{display:block;font:600 25px system-ui}
  "))),
- tags$small("FLUVGEO ARCHITECT   /   VERSION 1.6"),
+ tags$small("FLUVGEO ARCHITECT   /   VERSION 1.7"),
  h1("Ipswich River terrain lab"),
  p("US 1 in Topsfield to County Street in Ipswich, Massachusetts. USGS 3DEP grid at ",surfaces$resolution[1]," m resolution."),
  sidebarLayout(sidebarPanel(
   h3("Choose a transect"),
   sliderInput("station","Distance downstream of US 1 (m)",100,19900,11500,step=100),
-  sliderInput("rise","Height above center cell (m)",.1,2,.5,step=.1),
+  sliderInput("rise","Trial bankfull rise for this reach (m)",.1,2,.5,step=.1),
   checkboxInput("adaptive","Extend transects to dry ground",TRUE),
   h3("Hydraulic scenario"),
   numericInput("flow","Discharge (m\u00b3/s)",10,min=.001,step=.1),
   numericInput("grain","D84 grain diameter (mm)",16,min=.001,step=1),
   numericInput("critical","Critical Shields number for D84",.045,min=.001,step=.005),
   p("Illustrative inputs. D84 is the grain size for which 84% of material is finer."),
-  actionButton("apply","Calculate both models"),
+  actionButton("apply","Apply to selected reach"),
+  p("The station picks a reach. Applying updates that reach only. Other reaches retain their last trial in this session, initially 0.5 m with adaptive sections."),
+  downloadButton("allBank","20 reaches CSV"),br(),br(),downloadButton("stationBank","Reach sections CSV"),
   hr(),p("Apply changes to update both results. Start at 50 m per side. Each side can extend to 500 m, stopping at dry ground, the terrain edge or another crossing of the mapped channel."),
   downloadButton("download","Section CSV"),br(),br(),downloadButton("metrics","Results CSV"),hr(),downloadButton("reachCSV","Reach CSV"),br(),br(),downloadButton("bendCSV","Bend CSV")),
  mainPanel(div(class="panelBox",
-  h3("Channel profile and bends"),uiOutput("reachInfo"),
+  h3("Reach bankfull scenario"),textOutput("reachTitle"),uiOutput("bankCards"),
+  plotOutput("reachMap",height=310),
+  p("Blue connects at the trial rise. Teal connects only at twice the rise. Amber marks isolated low ground that reconnects at the higher level. Purple remains isolated at the higher level. Gray is higher terrain."),
+  textOutput("connections"),
+  p("Area includes the channel. Paths follow shared cell edges inside each reach. The surface uses interpolated center-cell elevations. Neither level is a surveyed bankfull or flood prediction."),
+  detailsBox(),
+  hr(),h3("Channel profile and bends"),uiOutput("reachInfo"),
   plotOutput("long",height=215),plotOutput("plan",height=320),
   textOutput("bendInfo"),
   p("Slope uses DEM elevations along the channel. Bridges and water surfaces can bias it. Sinuosity divides channel length by endpoint distance. Bends are estimated from a smoothed centerline without surveyed banks."),
@@ -59,9 +68,52 @@ server <- function(input,output,session){
   dims <- dimensions(p,input$rise)
   local <- surface_at(s,dims$elevation_m)
   h<-hydraulics(dims,reaches$slope_pct[findInterval(s,reaches$start_m)],input$flow,input$grain,input$critical)
-  list(s=s,p=p,h=h,d=dims,v=local$stats,grid=local$grid)
+  trial <- reach_trial(findInterval(s,reaches$start_m),input$rise,!identical(input$adaptive,FALSE))
+  list(trial=trial,s=s,p=p,h=h,d=dims,v=local$stats,grid=local$grid)
  },ignoreNULL=FALSE)
  box <- function(title,value,unit) div(class="measure",title,tags$b(if(is.na(value)) "Unresolved" else sprintf(if(abs(value)<.1)"%.4g %s" else "%.2f %s",value,unit)))
+ scenarios <- reactiveVal(read_layer("bankfull"))
+ observeEvent(result(),{
+  a <- result()$trial$summary
+  allRows <- scenarios()
+  allRows[a$reach,] <- a
+  scenarios(allRows)
+ })
+ output$reachTitle <- renderText({
+  a<-result()$trial$summary
+  sprintf("Reach %02d  /  %.2f to %.2f km  /  +%.2f m trial, +%.2f m flood-prone. Dry margins at %d of %d sections, %d at the higher level.",
+   a$reach,a$start_m/1000,a$end_m/1000,a$rise_m,2*a$rise_m,a$usable,a$sections,a$flood_usable)
+ })
+ output$bankCards <- renderUI({
+  a<-result()$trial$summary
+  tagList(div(class="results",box("Median width",a$median_width_m,"m"),
+   box("Hydraulic depth (median)",a$median_hydraulic_depth_m,"m"),
+   box("Median area",a$median_area_m2,"m\u00b2")),
+   div(class="results",box("Flood width (median)",a$median_flood_width_m,"m"),
+   box("Median entrenchment",a$median_entrenchment,""),box("Connected",a$connected_ha,"ha")))
+ })
+ output$reachMap <- renderPlot({
+   a<-result()$trial$grid
+   par(mar=c(0,0,2,0))
+   image(t(a[nrow(a):1,,drop=FALSE]),asp=nrow(a)/ncol(a),axes=FALSE,
+      useRaster=TRUE,breaks=seq(-.5,5.5),col=c("white","#dce4e1","#16538a","#27bcb4","#832e92","#f1a51d"),
+      main="Reach connectivity  /  North up")
+ })
+ output$connections <- renderText({
+   a<-result()$trial$summary
+   sprintf("At trial level %.3f ha are isolated. At twice the rise %.3f ha connect, a gain of %.3f ha including %.3f ha of previously isolated ground.",
+    a$isolated_ha,a$high_connected_ha,a$added_ha,a$reconnected_ha)
+ })
+ output$comparison <- renderTable({
+  x<-scenarios()
+  data.frame(Reach=x$reach,Rise_m=x$rise_m,Usable=x$usable,Width_m=x$median_width_m,
+    Connected_ha=x$connected_ha,Isolated_ha=x$isolated_ha,Gain_ha=x$added_ha)
+ },digits=3,na="--")
+ output$allBank <- downloadHandler("Ipswich-bankfull.csv",function(file)write.csv(scenarios(),file,row.names=FALSE))
+ output$stationBank <- downloadHandler("Ipswich-reach-sections.csv",function(file){
+  a<-result()$trial
+  write.csv(data.frame(reach=a$summary$reach,rise_m=a$summary$rise_m,a$details),file,row.names=FALSE)
+ })
  reach <- reactive(reaches[findInterval(result()$s,reaches$start_m),])
  bend <- reactive(bends[which.min(abs(bends$apex_m-result()$s)),])
  output$reachInfo <- renderUI({
