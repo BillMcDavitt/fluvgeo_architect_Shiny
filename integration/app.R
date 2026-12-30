@@ -2,6 +2,7 @@ library(shiny)
 source("engine.R")
 source("restoration.R")
 source("fish.R")
+source("life.R")
 detailsBox <- function() tags$details(tags$summary("Compare all 20 reaches"),div(style="overflow:auto",tableOutput("comparison")))
 ui <- fluidPage(
  tags$head(tags$style(HTML("
@@ -15,7 +16,7 @@ ui <- fluidPage(
  .measure{flex:1;background:#e7f4ee;padding:14px;border-radius:8px;min-width:130px}
  .measure b{display:block;font:600 25px system-ui}
  "))),
- tags$small("FLUVGEO ARCHITECT   /   VERSION 1.9"),
+ tags$small("FLUVGEO ARCHITECT   /   VERSION 2.0"),
  h1("Ipswich River terrain lab"),
  p("US 1 in Topsfield to County Street in Ipswich, Massachusetts. USGS 3DEP grid at ",surfaces$resolution[1]," m resolution."),
  sidebarLayout(sidebarPanel(
@@ -39,7 +40,7 @@ ui <- fluidPage(
   p("Blue connects at the trial rise. Teal connects only at twice the rise. Amber marks isolated low ground that reconnects at the higher level. Purple remains isolated at the higher level. Gray is higher terrain."),
   textOutput("connections"),
   p("Area includes the channel. Paths follow shared cell edges inside each reach. The surface uses interpolated center-cell elevations. Neither level is a surveyed bankfull or flood prediction."),
-  restore_ui(),fish_ui(),detailsBox(),
+  restore_ui(),fish_ui(),life_ui(),detailsBox(),
   hr(),h3("Channel profile and bends"),uiOutput("reachInfo"),
   plotOutput("long",height=215),plotOutput("plan",height=320),
   textOutput("bendInfo"),
@@ -75,6 +76,7 @@ server <- function(input,output,session){
  },ignoreNULL=FALSE)
  box <- function(title,value,unit) div(class="measure",title,tags$b(if(is.na(value)) "Unresolved" else sprintf(if(abs(value)<.1)"%.4g %s" else "%.2f %s",value,unit)))
  grading <- restore_server(input,output,session,result,box)
+ lifeResult <- life_server(input,output,session,result,grading,box)
  fishResult <- fish_server(input,output,session,result,grading,box)
  scenarios <- reactiveVal(read_layer("bankfull"))
  observeEvent(result(),{

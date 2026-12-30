@@ -2,6 +2,14 @@
 
 This branch adds a local Docker Compose service. The public Version 1.4 site remains on main. No commercial services, keys, uploads or external hosting are configured.
 
+## Version 2.0 | Feature lifespan and riparian recruitment
+
+Apply a reach, optionally run grading, then select Screen restoration. Tables compare existing and edited surfaces. North-up previews sample pixels. The two-band EPSG 26919 GeoTIFF uses the latest terrain at full grid resolution with -1 for missing data. Default tables cover 20 reaches individually. Avoid adding overlapping footprints.
+
+* Band 1 gives the first assumed event crossing the critical Shields stress on four-neighbor river-connected terrain above the reference outside the mapped river. Rises of 0.5, 1, 1.5 and 2 m stand in for 2, 5, 10 and 25 years. Zero means outside, 26 means no crossing through the largest event. Uniform-flow Shields stress is depth times assumed energy slope divided by 1.68 times D84 in metres. River Architect supplies feature thresholds (planting 0.06, grading and side channels 0.047) and minimum failure period. This omits burial, groundwater, structural damage and maintenance. These periods are hypothetical, not predicted lifetimes.
+* Band 2 scores a separate linear drawdown from May 2 to zero. Positive initially connected elevations below the starting rise must emerge by June 20. River Architect evaluates daily recession and inundation once per exposure day. The score multiplies both survival indices (1 favorable, intermediate partial, 0 unsuitable or outside). The Fremont cottonwood example uses 14 and 28 days for inundation and a lethal decline twice the stress threshold. Monotonic decline assumes free drainage without rewetting. No local calibration, seed supply, substrate preparation, subsequent scour or groundwater model is included.
+* Neither scenario uses measured flood frequencies or a local growing-season record. The terrain reference is fixed during grading. Footprints can change, so compare mapped extents alongside hectares.
+
 ## Version 1.9 | Habitat and recession screening
 
 Select a station and apply the reach. Under Habitat suitability choose a Rainbow / Steelhead Trout life stage and two water rises above the fixed interpolated reference. Set minimum passage depth. Select Analyze recession. If a grading comparison is active, both terrain summaries appear and the maps show the proposed grade. Reapplying reach settings resets grading. Download the default screen for all 20 reaches or export the current study.
@@ -83,7 +91,7 @@ Docker builds run a flat surface test, positive area and volume checks, cross-en
 To repeat the test on the full 1 m raster, place the original expanded_1m.tif in the repository root and build the normal service first. Run the following from that root in a POSIX shell. The large raster stays outside the container image used by this command.
 
 ```sh
-docker compose run --rm -v "$PWD/expanded_1m.tif:/data/full.tif:ro" -e IPSWICH_DATA=/tmp/full ipswich sh -ec 'python3 terrain.py /data/full.tif ipswich-corridor.geojson /tmp/full && Rscript check.R && python3 restoration.py /tmp/full && python3 fish.py /tmp/full && Rscript server-test.R'
+docker compose run --rm -v "$PWD/expanded_1m.tif:/data/full.tif:ro" -e IPSWICH_DATA=/tmp/full ipswich sh -ec 'python3 terrain.py /data/full.tif ipswich-corridor.geojson /tmp/full && Rscript check.R && python3 restoration.py /tmp/full && python3 fish.py /tmp/full && python3 life.py /tmp/full && Rscript server-test.R'
 ```
 
 The branch CI uses a standard public Linux runner and publishes no image. The service is intended for a trusted local user. A shared online deployment would require a separate decision about hosting and resource limits.
