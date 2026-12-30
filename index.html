@@ -3,27 +3,36 @@
 <title>FluvGeo Architect · River workbench</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6f3;color:#163c40;font:16px/1.5 system-ui}header{background:#10383d;color:white;padding:19px 5%;display:flex;align-items:center;gap:14px}header a{margin-left:auto;color:white}main{width:min(1120px,92%);margin:32px auto}h1{font:normal clamp(32px,5vw,50px) Georgia;margin:5px 0 10px}small,summary{font-weight:600}small{letter-spacing:2px;color:#146659}button,select,input{font:inherit;accent-color:#007968;max-width:100%}button,select{border:1px solid #a5bcb8;border-radius:7px;background:white;color:inherit;padding:9px 14px;cursor:pointer}button[aria-pressed=true],#save{background:#08665d;color:white;border-color:#08665d}nav,.bar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:20px 0}section,aside{background:white;border:1px solid #d6e0da;border-radius:14px;padding:22px;min-width:0}.layout{display:grid;grid-template-columns:270px 1fr;gap:16px}input[type=range]{width:100%}input[type=number]{width:104px;padding:6px}label{display:block;font-weight:600;margin:12px 0 6px}aside,p,details{font-size:15px}summary{cursor:pointer}#stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}#stats div{background:#edf6f3;padding:13px;border-radius:8px}strong{display:block;font-size:24px;font-variant-numeric:tabular-nums}#warn,#err{color:#94370f}a{color:#096559}svg{display:block;width:100%}details{margin:18px 0}h2{margin:0;font-size:20px}#save{margin-left:auto}hr{border:0;border-top:1px solid #dae5e0;margin:22px 0}@media(max-width:760px){.layout{grid-template-columns:1fr}section,aside{padding:14px}strong{font-size:19px}header{font-size:14px}}
+.terrainBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.terrainBar label{margin:0 0 0 auto}.terrainBar input{width:88px;vertical-align:middle}#mapview .terrainBar select{width:auto}#retrieve{background:#08665d;color:white}#ramp{width:120px;height:12px;background:linear-gradient(90deg,#165879,#59ae9d,#d6d690,#b5875c,#fff6e0);border-radius:3px}#metadata{letter-spacing:0;font-weight:500}#detailsDEM{padding-bottom:10px}#progress{font-size:14px}#atlas{margin-top:8px}
 </style>
 <header><b>≋ &nbsp; FluvGeo Architect</b><button id="maps" aria-pressed="true">Study area</button><button id="sectionsBtn" aria-pressed="false">Cross sections</button><a href="https://github.com/BillMcDavitt/fluvgeo_architect_Shiny">GitHub ↗</a></header>
 <style>
 header{flex-wrap:wrap}header button{background:transparent;color:white;border:1px solid #749493;padding:7px 13px}header button[aria-pressed=true]{background:#dbf2e7;color:#123f40}#atlas{height:clamp(440px,66vh,820px);isolation:isolate;background:#dde8e6;border-radius:12px}#tools{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}#tools button{font-size:14px;padding:8px}#where{width:100%;padding:10px;border-radius:6px;border:1px solid #799996}#mapview .layout{grid-template-columns:306px 1fr}#mapview aside{padding:18px}#mapview select{width:100%}#mapview hr{margin:14px 0}#readout{font-size:14px}button:disabled{opacity:.52;cursor:default}#mapview p{margin:9px 0}#notice{color:#8b3805}#atlas .leaflet-control-attribution{max-width:75vw}#selected{overflow-wrap:anywhere}#mapview h1{margin-bottom:22px}@media(max-width:800px){#mapview .layout{grid-template-columns:1fr}header a{display:none}header b{width:100%}#mapview aside{padding:15px}#atlas{height:55vh}}
 </style>
-<main id="mapview"><small>FLUVIAL GEOMORPHOLOGY &nbsp; / &nbsp; 0.2</small><h1>Study area</h1>
+<main id="mapview"><small>FLUVIAL GEOMORPHOLOGY &nbsp; / &nbsp; 0.3</small><h1>Study area</h1>
 <div class="layout"><aside>
-<form id="search"><label for="where">Address or latitude, longitude</label><input id="where" placeholder="39.47, -77.74" required maxlength="220"><div id="tools"><button id="find">Find location</button><button type="button" id="home">Example reach</button></div></form>
+<form id="search"><label for="where">Address or latitude, longitude</label><input id="where" placeholder="42.659817, -70.893661" required maxlength="220"><div id="tools"><button id="find">Find location</button><button type="button" id="home">Ipswich example</button></div></form>
 <label for="base">Basemap</label><select id="base"><option>Street map</option><option>Aerial imagery</option><option>USGS topographic</option></select>
 <hr><h2>Study boundary</h2>
 <p>Draw on the map or import a GeoJSON polygon.</p>
 <div class="bar" style="margin:10px 0"><button id="polygon">Polygon</button><button id="box">Rectangle</button><button id="edit" disabled>Edit</button><button id="clear" disabled>Clear</button></div>
 <div id="readout" role="status">No boundary yet</div>
 <label for="geo">Import GeoJSON</label><input id="geo" type="file" accept=".geojson,.json">
-<hr><label><input type="checkbox" id="streams" checked> USGS stream network</label>
+<hr><button id="gages">Find USGS stream sites</button><p id="sites" role="status"></p><hr><label><input type="checkbox" id="streams" checked> USGS stream network</label>
 <p id="flow" role="status"></p><label for="choices">Selected reach</label><select id="choices"><option>None</option></select>
 <p id="selected"></p>
 <button id="exportGeo" disabled>Export GeoJSON ↓</button>
-</aside><div><div id="atlas" aria-label="Interactive study map"></div><p id="notice" role="alert"></p>
+</aside><div><div class="terrainBar"><b>USGS 3DEP</b>
+<select id="resolution" aria-label="DEM resolution"><option value="1">1 m</option><option value="10">~10 m</option></select>
+<button id="retrieve">Get terrain</button>
+<select id="render" aria-label="Terrain display" disabled><option>Shaded elevation</option><option>Elevation</option><option>Hillshade</option><option>Hide terrain</option></select>
+<button id="tif" disabled>GeoTIFF ↓</button></div>
+<p id="progress" role="status">Draw a boundary to retrieve terrain.</p>
+<div id="detailsDEM" hidden><div class="terrainBar"><span id="low"></span><span id="ramp"></span><span id="high"></span><label>Opacity <input id="alpha" type="range" min="0" max="100" value="85"></label></div>
+<small id="metadata"></small> <a id="sourceDEM" target="_blank" rel="noopener">Source tile ↗</a></div>
+<div id="atlas" aria-label="Interactive study map"></div><p><a href="https://waterdata.usgs.gov/monitoring-location/USGS-01102000/" target="_blank" rel="noopener">USGS 01102000 · Ipswich River near Ipswich, MA ↗</a></p><p id="notice" role="alert"></p>
 <p id="help" role="status">Pan and zoom to explore. Select a blue stream segment to highlight it in orange.</p>
-<p>Boundaries and reaches are independent of the survey. Export before reloading. Map views are sent to tile and stream providers. Address searches go to OpenStreetMap Nominatim.</p></div></div></main>
+<p>Boundaries and reaches are independent of the survey. Export before reloading. Terrain and station searches share the boundary extent with USGS. Map views are sent to tile and stream providers. Address searches go to OpenStreetMap Nominatim.</p></div></div></main>
 <main id="sections" hidden><small>RIVER GEOMORPHOLOGY &nbsp; / &nbsp; FIELD TOOLS</small>
 <h1>Cross-section workbench</h1>
 Explore a survey at different water levels or compare a proposed channel with the existing bed.
@@ -137,4 +146,7 @@ $('reset').click()
 <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
-<script src="map.js"></script></html>
+<script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/proj4@2.12.1/dist/proj4.js"></script>
+<script src="terrain.js?v=03"></script>
+<script src="map.js?v=03"></script></html>
