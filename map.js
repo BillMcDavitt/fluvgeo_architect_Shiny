@@ -24,7 +24,9 @@ function initMap(){
  const say=s=>$('notice').textContent=s
  $('base').onchange=()=>{map.removeLayer(base);base=layers[$('base').selectedIndex].addTo(map);say('')}
  for(const layer of layers)layer.on('tileerror',()=>{if(layer===base)say('Some map tiles failed. Try another basemap or zoom out.')})
- const terrain=initTerrain(map)
+ const profiles=window.initProfiles?.(map)
+ const terrain=initTerrain(map,d=>profiles?.terrain(d))
+ let examplePending=true,drawingLine=false
  const stations=L.layerGroup().addTo(map)
  let queryId=0,previousRing
  $('gages').onclick=async()=>{
@@ -57,7 +59,7 @@ function initMap(){
  if(boundary&&!confirm('Replace the current boundary with the Ipswich example?'))return
  marker?.remove();stop();choose(null);map.setView(home,16)
  replace(L.polygon([[42.6613,-70.8975],[42.6616,-70.8925],[42.6602,-70.8898],[42.6582,-70.8908],[42.6579,-70.8965]],style))
- map.fitBounds(boundary.getBounds(),{padding:[28,28]})
+ examplePending=true;map.fitBounds(boundary.getBounds(),{padding:[28,28]})
  }
  $('search').onsubmit=async e=>{
  e.preventDefault()
@@ -80,7 +82,7 @@ function initMap(){
  const signature=JSON.stringify(boundary?.getLatLngs())
  if(previousRing!==signature){queryId++;stations.clearLayers();$('sites').textContent='';previousRing=signature}
  $('gages').disabled=!boundary||!!tool||!!boundary?.editing?.enabled()
- terrain(boundary,!!tool||!!boundary?.editing?.enabled())
+ terrain(boundary,!!tool&&!drawingLine||!!boundary?.editing?.enabled())
  for(const id of ['clear','edit'])$(id).disabled=!boundary
  $('exportGeo').disabled=!boundary&&!selected||!!tool
  let area=boundary?L.GeometryUtil.geodesicArea(boundary.getLatLngs()[0]):0
@@ -94,12 +96,23 @@ function initMap(){
  update()
  }
  function replace(layer){
+ examplePending=false
  stop();boundary?.remove()
  layer.options.interactive=false;boundary=layer.setStyle(style).addTo(map)
  boundary.on('edit',update);update();say('')
  }
- map.on('draw:created',e=>replace(e.layer))
- map.on('draw:drawstop',()=>{tool=null;update();$('help').textContent='Use Edit to drag the boundary vertices.'})
+ map.on('draw:created',e=>{
+ if(e.layerType!=='polyline')return replace(e.layer)
+ const f=e.layer.toGeoJSON(9);f.properties.NAME='Drawn centerline'
+ stop();choose(f);refresh()
+ })
+ if($('drawLine'))$('drawLine').onclick=()=>{
+ stop();drawingLine=true;examplePending=false
+ tool=new L.Draw.Polyline(map,{shapeOptions:{color:'#ee690d',weight:4},allowIntersection:false})
+ tool.enable();update()
+ $('help').textContent='Click along the channel. Click the last point again to finish, or Esc to cancel.'
+ }
+ map.on('draw:drawstop',()=>{tool=null;if(drawingLine){drawingLine=false;update();$('help').textContent='Select a stream or draw a centerline.';return}update();$('help').textContent='Use Edit to drag the boundary vertices.'})
  function start(kind){
  stop()
  tool=new L.Draw[kind](map,{shapeOptions:style,allowIntersection:false})
@@ -140,7 +153,7 @@ function initMap(){
  function label(f){const p=f.properties;return (p.NAME||p.GNIS_NAME||p.gnis_name||'Unnamed flowline')+' '+(p.OBJECTID||p.objectid||'')}
  function choose(f){
  if(tool)return
- selected=f;highlight.clearLayers()
+ examplePending=false;selected=f;profiles?.reach(f);highlight.clearLayers()
  if(f)L.geoJSON(f,{style:{weight:6,color:'#ee690d'},interactive:false}).addTo(highlight)
  $('selected').textContent=f?label(f):''
  $('choices').value=String(features.indexOf(f))
@@ -176,6 +189,10 @@ function initMap(){
  const idx=features.push(f)-1
  $('choices').add(new Option(label(f),String(idx)))
  L.geoJSON(f,{style:{weight:4,color:'#1274d3'},onEachFeature:(_,l)=>l.on('click',()=>{if(!tool){choose(f);$('choices').value=String(idx)}})}).addTo(streams)
+ }
+ if(examplePending&&!tool){
+ const match=features.find(f=>f?.properties?.OBJECTID===2015332&&f.properties.NAME==='Ipswich River')
+ if(match)choose(match)
  }
  highlight.eachLayer(l=>l.bringToFront())
  $('flow').textContent=data.features.length?data.features.length+' flowlines · '+source+(data.features.length>=400?' (zoom in for more)':''):'No U.S. flowlines here.'
