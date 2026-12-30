@@ -1,10 +1,12 @@
 const assert=require('node:assert/strict')
 const js=require('fs').readFileSync('index.html','utf8').split('<script>')[1].split('</script>')[0]
 new Function(js)
-const {parse,integrate,work}=new Function(js.split('const $=')[0]+';return {parse,integrate,work}')()
+const {parse,integrate,work,scaleFor}=new Function(js.split('const $=')[0]+';return {parse,integrate,work,scaleFor}')()
 assert.deepEqual(integrate([[0,2],[2,0],[4,2]],r=>1-r[1]),{width:2,area:1})
 assert.deepEqual(integrate([[0,1],[3,1]],r=>3-r[1]),{width:3,area:6})
 assert.deepEqual(work([[0,0,-1],[2,0,1]],10),[5,5,0,10])
 assert.throws(()=>parse('station,elevation\n1,2\n1,0'))
 assert.throws(()=>parse('station,elevation\n1,2\n2,'))
 console.log('Five checks passed')
+for(const [range,step] of [[8,.1],[10,.1],[11,.5],[50,.5],[51,1],[.2,.01]])assert.equal(scaleFor(0,range).step,step)
+console.log("Six slider checks passed")
