@@ -1,0 +1,156 @@
+let atlas
+function showMap(on){
+ $('mapview').hidden=!on
+ $('sections').hidden=on
+ $('maps').setAttribute('aria-pressed',on)
+ $('sectionsBtn').setAttribute('aria-pressed',!on)
+ if(on)atlas?.invalidateSize()
+}
+$('maps').onclick=()=>showMap(true)
+$('sectionsBtn').onclick=()=>showMap(false)
+if(!window.L||!L.Draw)$('notice').textContent='Map libraries unavailable. Check your connection or use Cross sections.'
+else initMap()
+function initMap(){
+ const home=[39.324,-77.735]
+ const map=atlas=L.map('atlas',{maxZoom:19,minZoom:3}).setView(home,14)
+ L.control.scale().addTo(map)
+ const layers=[
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:19}),
+ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri, Maxar, Earthstar Geographics, GIS User Community',maxZoom:19}),
+ L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}',{attribution:'USGS The National Map',maxNativeZoom:16,maxZoom:19})]
+ let base=layers[0].addTo(map),marker,boundary,tool,selected,timer,request
+ const streams=L.layerGroup().addTo(map),highlight=L.layerGroup().addTo(map)
+ const style={color:'#006052',weight:3,interactive:false,fillColor:'#48cb96',fillOpacity:.19}
+ const say=s=>$('notice').textContent=s
+ $('base').onchange=()=>{map.removeLayer(base);base=layers[$('base').selectedIndex].addTo(map);say('')}
+ for(const layer of layers)layer.on('tileerror',()=>{if(layer===base)say('Some map tiles failed. Try another basemap or zoom out.')})
+ $('home').onclick=()=>{marker?.remove();map.setView(home,14);say('')}
+ $('search').onsubmit=async e=>{
+ e.preventDefault()
+ const q=$('where').value.trim()
+ let point=q.split(/[,\s]+/).map(Number)
+ $('find').disabled=true
+ try{
+ if(!/^[\d.,+\s-]+$/.test(q)){
+ const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q)
+ const [result]=await (await fetch(url,{signal:AbortSignal.timeout(12000)})).json()
+ if(!result)return say('No match. Try a more specific address.')
+ point=[+result.lat,+result.lon]
+ }
+ if(point.length!==2||!point.every(Number.isFinite)||Math.abs(point[0])>85||Math.abs(point[1])>180)return say('Use latitude, longitude in decimal degrees.')
+ marker?.remove();marker=L.marker(point).addTo(map);map.setView(point,15);say('')
+ }catch{say('Address search unavailable. Enter latitude, longitude instead.')}
+ finally{setTimeout(()=>$('find').disabled=false,1100)}
+ }
+ function update(){
+ for(const id of ['clear','edit'])$(id).disabled=!boundary
+ $('exportGeo').disabled=!boundary&&!selected||!!tool
+ let area=boundary?L.GeometryUtil.geodesicArea(boundary.getLatLngs()[0]):0
+ $('readout').textContent=boundary?(area/10000).toFixed(3)+' ha · '+(area/4046.85642).toFixed(3)+' acres (approx.)':'No boundary yet'
+ }
+ function stop(){
+ tool?.disable();tool=null
+ boundary?.editing.disable()
+ $('edit').textContent='Edit'
+ $('help').textContent='Select a blue stream segment to highlight it in orange.'
+ update()
+ }
+ function replace(layer){
+ stop();boundary?.remove()
+ layer.options.interactive=false;boundary=layer.setStyle(style).addTo(map)
+ boundary.on('edit',update);update();say('')
+ }
+ map.on('draw:created',e=>replace(e.layer))
+ map.on('draw:drawstop',()=>{tool=null;update();$('help').textContent='Use Edit to drag the boundary vertices.'})
+ function start(kind){
+ stop()
+ tool=new L.Draw[kind](map,{shapeOptions:style,allowIntersection:false})
+ tool.enable();update()
+ $('help').textContent=kind==='Rectangle'?'Drag between opposite corners. Esc cancels.':'Click vertices and close on the first point. Esc cancels.'
+ }
+ $('box').onclick=()=>start('Rectangle')
+ $('polygon').onclick=()=>start('Polygon')
+ $('edit').onclick=()=>{
+ if(boundary.editing.enabled())return stop()
+ stop();boundary.editing.enable();$('edit').textContent='Done'
+ $('help').textContent='Drag handles to reshape the boundary. Choose Done when finished.'
+ }
+ $('clear').onclick=()=>{stop();boundary.remove();boundary=null;update()}
+ $('geo').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return
+ try{
+ if(f.size>2000000)throw Error()
+ const obj=JSON.parse(await f.text())
+ const items=obj.type==='FeatureCollection'?obj.features:[obj]
+ const shapes=items.map(i=>i.geometry||i)
+ const poly=shapes.filter(i=>i.type==='Polygon'),line=shapes.find(i=>/^(Multi)?LineString$/.test(i.type))
+ if(poly.length>1||(!poly.length&&!line)||shapes.length!==poly.length+Number(!!line))throw Error()
+ for(const g of shapes){
+ const paths=g.type==='LineString'?[g.coordinates]:g.coordinates
+ if(!paths.length||g.type==='Polygon'&&paths.length!==1)throw Error()
+ for(const p of paths){
+ if(p.length<2||p.length>10000||p.some(v=>!Array.isArray(v)||v.length!==2||!v.every(Number.isFinite)||Math.abs(v[0])>180||Math.abs(v[1])>85))throw Error()
+ if(g.type==='Polygon'&&(p.length<4||String(p[0])!==String(p.at(-1))||!L.GeometryUtil.geodesicArea(p.map(([x,y])=>L.latLng(y,x)))))throw Error()
+ }}
+ const layer=g=>L.geoJSON(g).getLayers()[0]
+ if(poly.length)replace(layer(poly[0]))
+ if(line)choose({type:'Feature',properties:{GNIS_NAME:'Imported reach'},geometry:line})
+ refresh();map.fitBounds(layer(poly[0]||line).getBounds(),{maxZoom:17});say('')
+ }catch{say('Use WGS84 GeoJSON with one simple closed polygon without holes and/or one reach. Limit 2 MB.')}
+ e.target.value=''
+ }
+ function label(f){const p=f.properties;return (p.NAME||p.GNIS_NAME||p.gnis_name||'Unnamed flowline')+' '+(p.OBJECTID||p.objectid||'')}
+ function choose(f){
+ if(tool)return
+ selected=f;highlight.clearLayers()
+ if(f)L.geoJSON(f,{style:{weight:6,color:'#ee690d'},interactive:false}).addTo(highlight)
+ $('selected').textContent=f?label(f):''
+ $('choices').value=String(features.indexOf(f))
+ update()
+ }
+ let features=[]
+ $('choices').onchange=()=>choose(features[+$('choices').value])
+ function refresh(){
+ clearTimeout(timer);request?.abort();streams.clearLayers()
+ features=selected?[selected]:[]
+ $('choices').replaceChildren(new Option('None','-1'))
+ if(selected)$('choices').add(new Option(label(selected),'0',true,true))
+ if(!$('streams').checked){$('flow').textContent='Network hidden';return}
+ if(map.getZoom()<13){$('flow').textContent='Zoom to level 13 or closer for reaches.';return}
+ $('flow').textContent='Loading flowlines…'
+ timer=setTimeout(async()=>{
+ const ctrl=request=new AbortController()
+ try{
+ const params=new URLSearchParams({f:'geojson',geometry:map.getBounds().toBBoxString(),geometryType:'esriGeometryEnvelope',inSR:4326,outSR:4326,spatialRel:'esriSpatialRelIntersects',outFields:'*',returnGeometry:true,resultRecordCount:400})
+ const sources=['https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/USA_Detailed_Streams/FeatureServer/0','https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/6']
+ let data,source
+ for(const url of sources){
+ try{
+ const res=await fetch(url+'/query?'+params,{signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(9000)])})
+ data=await res.json()
+ if(Array.isArray(data.features)){source=url===sources[0]?'USGS NHD / Esri':'USGS NHD';break}
+ }catch{if(ctrl.signal.aborted)return}
+ }
+ if(!source)throw Error()
+ if(ctrl.signal.aborted)return
+ for(const f of data.features){
+ if(!f.geometry)continue
+ const idx=features.push(f)-1
+ $('choices').add(new Option(label(f),String(idx)))
+ L.geoJSON(f,{style:{weight:4,color:'#1274d3'},onEachFeature:(_,l)=>l.on('click',()=>{if(!tool){choose(f);$('choices').value=String(idx)}})}).addTo(streams)
+ }
+ highlight.eachLayer(l=>l.bringToFront())
+ $('flow').textContent=data.features.length?data.features.length+' flowlines · '+source+(data.features.length>=400?' (zoom in for more)':''):'No U.S. flowlines here.'
+ }catch{if(!ctrl.signal.aborted)$('flow').textContent='USGS unavailable. Pan to retry or import a reach.'}
+ },450)
+ }
+ map.on('moveend',refresh);$('streams').onchange=refresh;refresh()
+ $('exportGeo').onclick=()=>{
+ const list=[]
+ if(boundary)list.push(boundary.toGeoJSON(9))
+ if(selected)list.push(selected)
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({type:'FeatureCollection',features:list})],{type:'application/geo+json'}))
+ a.download='study-area.geojson';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ }
+}
