@@ -23,14 +23,16 @@ testServer(server,{
  stopifnot(all(fishResult()$rows$stage=="adult"),nzchar(output$fishPlot$src))
  session$setInputs(baseFish=2,fishRun=3)
  stopifnot(is.null(fishResult()),nzchar(output$fishNotice))
- session$setInputs(featureType="Generic",energySlope=.001,grain84=12,springRise=1,springDays=50,springStress=2.5,lifeLayer="First crossing")
+ session$setInputs(localYear="2025",featureType="Generic",energySlope=.001,grain84=12,springRise=1,springDays=50,springStress=2.5,lifeLayer="First crossing")
  session$setInputs(runLife=1)
  x<-lifeResult()$rows
- stopifnot(!is.null(x),nrow(x)==2,length(lifeResult()$tif)>100,nzchar(output$lifePlot$src),
+ stopifnot(!is.null(x),nrow(x)==2,x$q2_cfs[1]==1120,!is.null(output$localFlood),length(lifeResult()$tif)>100,nzchar(output$lifePlot$src),
    all(abs(rowSums(x[,grep("^first_",names(x))])+x$no_failure_ha-x$exposed_event_ha)<1e-6))
  session$setInputs(lifeLayer="Recruitment")
  stopifnot(nzchar(output$lifePlot$src))
- session$setInputs(springDays=0,runLife=2)
+ session$setInputs(localYear="0",runLife=2)
+ stopifnot(lifeResult()$rows$year[1]==0,nrow(lifeResult()$rows)==2)
+ session$setInputs(springDays=0,runLife=3)
  stopifnot(is.null(lifeResult()),nzchar(output$lifeNotice))
  theta <- result()$h$shields84
  session$setInputs(flow=20,apply=4)

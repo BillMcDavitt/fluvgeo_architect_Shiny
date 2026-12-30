@@ -2,6 +2,16 @@
 
 This branch adds a local Docker Compose service. The public Version 1.4 site remains on main. No commercial services, keys, uploads or external hosting are configured.
 
+## Version 2.1 | Local hydrology and silver maple calibration
+
+Choose an Ipswich spring and screen restoration. The 20-reach download uses 2025 with no plot fit. Select Version 2.0 for the original assumptions. For non-Docker runs copy the repository's ipswich.js alongside local_cal.py. No network calls are needed for calibration.
+
+**Floods.** The bundled [USGS 01102000 peaks](https://nwis.waterdata.usgs.gov/nwis/peak?site_no=01102000&agency_cd=USGS&format=rdb) include 95 water years (1931–2025), all flagged for uncertain regulation/diversion influence and four estimated. Interpolate descending discharge at rank 96/T (Weibull plotting positions). These empirical estimates are not Bulletin 17C design values. Invert [provisional rating 35](https://api.waterdata.usgs.gov/stac-files/ratings/USGS.01102000.exsa.rdb) with linear interpolation and midpoint stages at rounded ties. No extrapolation. Subtract stage at median 2016–2025 daily flow and convert feet to metres. This assumes the terrain reference represents median flow everywhere. Stage differences are proxies, not surveyed water surfaces.
+
+**Recruitment.** The [watershed plan](https://www.mass.gov/files/2017-07/Ipswich%20River%20Watershed%20Action%20Plan.pdf#page=25) documents silver maple in Topsfield. The [species account](https://research.fs.usda.gov/silvics/silver-maple) informs spring timing. May 15–28 is an assumed window. Convert [USGS daily means](https://waterdata.usgs.gov/monitoring-location/USGS-01102000) to relative stages with the same rating, including estimated flows. Require connectivity at peak window stage and emergence during release. Replay May 12–June 27 with three lead days through River Architect, grouping elevations by identical submergence history. Multiply recession and inundation scores. Connectivity after peak, drainage delays, seed availability and substrate are unresolved. Tolerances start at the upstream template values, not measured maple responses.
+
+**Optional field calibration.** Supply a CSV with year,height_m,alive for connected plots with known seed opportunity. Use survey cohort year 2016–2025, positive relative elevation in metres, and establishment by June 27 (1 or 0). Include both outcomes and 6–10,000 rows. Fit one shared stress threshold from 0.5 to 10 cm/day by 0.5 minimizing mean squared index error. Ties favor proximity to 2.5 then lower stress. Lethal rate remains twice stress. Flat error curves are rejected. Training error does not measure independent accuracy. Reserve separate years or plots for validation. No observed local plot outcomes are bundled.
+
 ## Version 2.0 | Feature lifespan and riparian recruitment
 
 Apply a reach, optionally run grading, then select Screen restoration. Tables compare existing and edited surfaces. North-up previews sample pixels. The two-band EPSG 26919 GeoTIFF uses the latest terrain at full grid resolution with -1 for missing data. Default tables cover 20 reaches individually. Avoid adding overlapping footprints.

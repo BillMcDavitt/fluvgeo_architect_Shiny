@@ -16,7 +16,7 @@ ui <- fluidPage(
  .measure{flex:1;background:#e7f4ee;padding:14px;border-radius:8px;min-width:130px}
  .measure b{display:block;font:600 25px system-ui}
  "))),
- tags$small("FLUVGEO ARCHITECT   /   VERSION 2.0"),
+ tags$small("FLUVGEO ARCHITECT   /   VERSION 2.1"),
  h1("Ipswich River terrain lab"),
  p("US 1 in Topsfield to County Street in Ipswich, Massachusetts. USGS 3DEP grid at ",surfaces$resolution[1]," m resolution."),
  sidebarLayout(sidebarPanel(

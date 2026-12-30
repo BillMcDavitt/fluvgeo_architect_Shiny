@@ -12,7 +12,7 @@ RUN mkdir -p /opt/fluvgeo /opt/ra && \
     curl -fsSL --retry 3 "https://codeload.github.com/RiverArchitect/riverarchitect/tar.gz/$RA" -o /tmp/ra.tgz && \
     tar -xzf /tmp/ra.tgz --strip-components=1 -C /opt/ra && rm /tmp/fg.tgz /tmp/ra.tgz
 WORKDIR /srv/lab
-COPY ipswich-corridor.tif ipswich-corridor.geojson ./
+COPY ipswich.js ipswich-corridor.tif ipswich-corridor.geojson ./
 COPY integration/*.py ./
 RUN python3 terrain.py ipswich-corridor.tif ipswich-corridor.geojson /opt/ipswich
 COPY integration/*.R ./
