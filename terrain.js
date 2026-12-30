@@ -37,7 +37,7 @@ function initTerrain(map,notify=()=>{}){
  serial++;dem=null;notify(null);overlay?.remove();overlay=null
  $('detailsDEM').hidden=true;$('render').disabled=$('tif').disabled=true
  $('retrieve').disabled=!ring||editing
- status(!ring?'Draw a boundary to retrieve terrain.':editing?'Finish editing to retrieve terrain.':'Select Get terrain for the outlined area. Elevations in metres.')
+ status(!ring?'Draw a boundary to retrieve terrain.':editing?'Finish editing to retrieve terrain.':'Select Get terrain for the outlined area. GeoTIFF elevations stay in metres.')
  }
  $('resolution').onchange=reset
  $('retrieve').onclick=async()=>{
@@ -131,10 +131,11 @@ function initTerrain(map,notify=()=>{}){
  g.setTransform((b.x-a.x)*u/w,(a.y-b.y)*v/w,(c.x-a.x)*u/h,(a.y-c.y)*v/h,(a.x-m.x)*u,(M.y-a.y)*v)
  g.drawImage(canvas,0,0)
  overlay=L.imageOverlay(out.toDataURL(),[m,M].map(p=>L.CRS.EPSG3857.unproject(p)),{opacity:$('alpha').value/100,attribution:'USGS 3DEP'}).addTo(map)
- $('low').textContent=mode===2?'Dark':min.toFixed(2)+' m'
- $('high').textContent=mode===2?'Light':max.toFixed(2)+' m'
+ $('low').textContent=mode===2?'Dark':dist(min)
+ $('high').textContent=mode===2?'Light':dist(max)
  $('ramp').style.background=mode===2?'linear-gradient(90deg,black,white)':''
  }
+ window.addEventListener('displayunits',()=>{if(dem)paint()})
  $('alpha').oninput=()=>overlay?.setOpacity($('alpha').value/100)
  $('render').onchange=paint
  $('tif').onclick=()=>{

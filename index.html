@@ -5,12 +5,13 @@
 *{box-sizing:border-box}body{margin:0;background:#f3f6f3;color:#163c40;font:16px/1.5 system-ui}header{background:#10383d;color:white;padding:19px 5%;display:flex;align-items:center;gap:14px}header a{margin-left:auto;color:white}main{width:min(1120px,92%);margin:32px auto}h1{font:normal clamp(32px,5vw,50px) Georgia;margin:5px 0 10px}small,summary{font-weight:600}small{letter-spacing:2px;color:#146659}button,select,input{font:inherit;accent-color:#007968;max-width:100%}button,select{border:1px solid #a5bcb8;border-radius:7px;background:white;color:inherit;padding:9px 14px;cursor:pointer}button[aria-pressed=true],#save{background:#08665d;color:white;border-color:#08665d}nav,.bar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:20px 0}section,aside{background:white;border:1px solid #d6e0da;border-radius:14px;padding:22px;min-width:0}.layout{display:grid;grid-template-columns:270px 1fr;gap:16px}input[type=range]{width:100%}input[type=number]{width:104px;padding:6px}label{display:block;font-weight:600;margin:12px 0 6px}aside,p,details{font-size:15px}summary{cursor:pointer}#stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}#stats div{background:#edf6f3;padding:13px;border-radius:8px}strong{display:block;font-size:24px;font-variant-numeric:tabular-nums}#warn,#err{color:#94370f}a{color:#096559}svg{display:block;width:100%}details{margin:18px 0}h2{margin:0;font-size:20px}#save{margin-left:auto}hr{border:0;border-top:1px solid #dae5e0;margin:22px 0}@media(max-width:760px){.layout{grid-template-columns:1fr}section,aside{padding:14px}strong{font-size:19px}header{font-size:14px}}
 .terrainBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.terrainBar label{margin:0 0 0 auto}.terrainBar input{width:88px;vertical-align:middle}#mapview .terrainBar select{width:auto}#retrieve{background:#08665d;color:white}#ramp{width:120px;height:12px;background:linear-gradient(90deg,#165879,#59ae9d,#d6d690,#b5875c,#fff6e0);border-radius:3px}#metadata{letter-spacing:0;font-weight:500}#detailsDEM{padding-bottom:10px}#progress{font-size:14px}#atlas{margin-top:8px}
 #profiles{margin:18px 0;padding:16px}#profiles .terrainBar{margin:10px 0}#profiles label{margin:0 auto 0 0}#profiles select{width:auto}#profiles h3{margin-bottom:4px}#longPlot{cursor:crosshair}#generate,#analyze{color:white;background:#08665d}#profiles button{font-size:14px}
+#bank{margin-top:22px;background:#f6fbf9;padding:18px}#bank table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}#bank td,#bank th{padding:8px 4px;border-bottom:1px solid #cadcd8;text-align:right}#bank td:first-child,#bank th:first-child{text-align:left}#bank th{background:#e2efeb}#bank h2{margin-top:6px}#bank #bfCSV{background:#08665d;color:white;margin-left:auto}#bfList button{white-space:nowrap}#bank{overflow-x:auto}#bfStatus{color:#744018}#bank input[type=checkbox]{width:auto}
 </style>
-<header><b>≋ &nbsp; FluvGeo Architect</b><button id="maps" aria-pressed="true">Study area</button><button id="sectionsBtn" aria-pressed="false">Cross sections</button><a href="https://github.com/BillMcDavitt/fluvgeo_architect_Shiny">GitHub ↗</a></header>
+<header><b>≋ &nbsp; FluvGeo Architect</b><select style="color:#143c40" id="display" aria-label="Display units"><option value="m">Metric · m</option><option value="ft">US customary · ft</option></select><button id="maps" aria-pressed="true">Study area</button><button id="sectionsBtn" aria-pressed="false">Cross sections</button><a href="https://github.com/BillMcDavitt/fluvgeo_architect_Shiny">GitHub ↗</a></header>
 <style>
 header{flex-wrap:wrap}header button{background:transparent;color:white;border:1px solid #749493;padding:7px 13px}header button[aria-pressed=true]{background:#dbf2e7;color:#123f40}#atlas{height:clamp(440px,66vh,820px);isolation:isolate;background:#dde8e6;border-radius:12px}#tools{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}#tools button{font-size:14px;padding:8px}#where{width:100%;padding:10px;border-radius:6px;border:1px solid #799996}#mapview .layout{grid-template-columns:306px 1fr}#mapview aside{padding:18px}#mapview select{width:100%}#mapview hr{margin:14px 0}#readout{font-size:14px}button:disabled{opacity:.52;cursor:default}#mapview p{margin:9px 0}#notice{color:#8b3805}#atlas .leaflet-control-attribution{max-width:75vw}#selected{overflow-wrap:anywhere}#mapview h1{margin-bottom:22px}@media(max-width:800px){#mapview .layout{grid-template-columns:1fr}header a{display:none}header b{width:100%}#mapview aside{padding:15px}#atlas{height:55vh}}
 </style>
-<main id="mapview"><small>FLUVIAL GEOMORPHOLOGY &nbsp; / &nbsp; 0.4</small><h1>Study area</h1>
+<main id="mapview"><small>FLUVIAL GEOMORPHOLOGY &nbsp; / &nbsp; 0.5</small><h1>Study area</h1>
 <div class="layout"><aside>
 <form id="search"><label for="where">Address or latitude, longitude</label><input id="where" placeholder="42.659817, -70.893661" required maxlength="220"><div id="tools"><button id="find">Find location</button><button type="button" id="home">Ipswich example</button></div></form>
 <label for="base">Basemap</label><select id="base"><option>Street map</option><option>Aerial imagery</option><option>USGS topographic</option></select>
@@ -35,18 +36,36 @@ header{flex-wrap:wrap}header button{background:transparent;color:white;border:1p
 <small>03 &nbsp; / &nbsp; TERRAIN ANALYSIS</small><h2>River profiles</h2>
 <p>Use a selected stream or draw a line in station order. Click the final point again to finish.</p>
 <div class="terrainBar"><button id="drawLine">Draw centerline</button><label><input type="checkbox" id="reverse"> Reverse direction</label></div>
-<div class="terrainBar"><label>Spacing (m) <input id="spacing" type="number" min="1" step="any" value="25"></label><label>Full length (m) <input id="span" type="number" min="2" max="5000" step="any" value="120"></label><button id="generate">Generate</button></div>
+<div class="terrainBar"><label>Spacing (<span class="du"></span>) <input id="spacing" type="number" min="1" step="any" value="25"></label><label>Full length (<span class="du"></span>) <input id="span" type="number" min="2" max="5000" step="any" value="120"></label><button id="generate">Generate</button></div>
 <p id="profileStatus" role="status"></p>
 <div id="plots" hidden>
 <h3>Longitudinal profile</h3>
 <svg id="longPlot" role="img" viewBox="0 0 700 222"></svg>
-<p>Distance along line (m) · Click the plot or a map transect to select a section.</p>
+<p>Distance along line (<span class="du"></span>) · Click the plot or a map transect to select a section.</p>
 <div class="terrainBar"><button id="previous" aria-label="Previous section">←</button><select id="sectionChoice" aria-label="Cross section"></select><button id="next" aria-label="Next section">→</button><button id="analyze">Open in Cross sections</button></div>
 <h3>Cross section</h3><p id="sampleInfo" role="status"></p>
 <svg id="xsPlot" role="img" viewBox="0 0 700 222"></svg>
-<p>Offset from centerline (m) · Positive to the left facing increasing distance. Gaps indicate missing data.</p>
+<p>Offset from centerline (<span class="du"></span>) · Positive to the left facing increasing distance. Gaps indicate missing data.</p>
 <div class="terrainBar"><button id="longCSV">Long profile CSV ↓</button><button id="xsCSV">All sections CSV ↓</button><button id="xsGeo">Profile lines GeoJSON ↓</button></div>
-</div><p>DEM samples can represent water surfaces. They do not establish submerged bed elevations or surveyed channel geometry.</p></section>
+<section id="bank" aria-labelledby="bfHeading">
+<small>04 &nbsp; / &nbsp; REACH ANALYSIS</small>
+<h2 id="bfHeading">Bankfull scenarios</h2>
+<p>Move the slider to test a height above the fitted centerline. The starting height is illustrative. Use Reach CSV to export all sections in the header units. Confirm bankfull conditions with field evidence.</p>
+<div class="terrainBar"><label for="bfHeight">Height above trend (<span class="du"></span>)</label>
+<input id="bfHeight" type="number" min="0" step="any"><button id="bfReset">Reset height</button></div>
+<input id="bfSlider" type="range" aria-label="Candidate bankfull height">
+<p id="bfSlope"></p>
+<label><input type="checkbox" id="relative"> Detrend both profiles</label>
+<svg id="trendPlot" role="img" viewBox="0 0 700 222"></svg><p>Along-channel distance (<span class="du"></span>) · DEM in green, fitted reference in gray, candidate level in blue.</p><h3 id="bfTitle"></h3>
+<svg id="bfChart" role="img" viewBox="0 0 700 238"></svg>
+<p><b style="color:#066883">━ Bankfull</b> &nbsp; <b style="color:#a54b16">┄ Flood-prone</b> &nbsp; · &nbsp; Offset (<span class="du"></span>)</p>
+<p id="bench"></p><p id="bfStatus" role="status"></p>
+<div class="terrainBar"><button id="bfBack">Previous</button><button id="bfForward">Next</button><button id="bfCSV">Reach CSV ↓</button></div>
+<h3>Section and reach comparison</h3>
+<p id="bfCount"></p>
+<table><thead><tr><th>Measure</th><th>Section</th><th>Reach median</th><th>Count</th></tr></thead><tbody id="bfTable"></tbody></table>
+<details><summary>Review all sections</summary><div style="overflow:auto;max-height:340px"><table><thead><tr><th>Section</th><th>Width</th><th>W/D</th><th>ER</th><th>Coverage</th></tr></thead><tbody id="bfList"></tbody></table></div></details>
+<details><summary>Methods and limitations</summary><p>We fit a straight line to DEM elevation versus distance. Following the <a href="https://github.com/FluvialGeomorph/fluvgeo/blob/main/R/xs_metrics.R">fluvgeo convention</a>, the flood-prone level is twice the selected height above trend. Only the wetted span connected to the centerline counts. We interpolate bank crossings and integrate trapezoids. Mean depth is area divided by width. W/D is width divided by mean depth. ER is flood-prone width divided by bankfull width.</p><p>Look for rapid widening near a bench as you raise the level. A bench alone cannot confirm bankfull stage. Terrain may represent water, bridges or vegetation. Depth and area refer to the DEM surface. The fitted line is independent of gage datum and observed stage.</p></details></section></div><p>DEM samples can represent water surfaces. The survey tool includes separate wet areas at the selected level. DEM samples do not establish submerged bed elevations or surveyed channel geometry.</p></section>
 <p id="notice" role="alert"></p>
 <p id="help" role="status">Pan and zoom to explore. Select a blue stream segment to highlight it in orange.</p>
 <p>Boundaries and reaches are independent of the survey. Export before reloading. Terrain and station searches share the boundary extent with USGS. Map views are sent to tile and stream providers. Address searches go to OpenStreetMap Nominatim.</p></div></div></main>
@@ -55,13 +74,13 @@ header{flex-wrap:wrap}header button{background:transparent;color:white;border:1p
 Explore a survey at different water levels or compare a proposed channel with the existing bed.
 <nav><button id="xs" aria-pressed="true">Channel geometry</button><button id="vol" aria-pressed="false">Cut &amp; fill</button></nav>
 <div class="layout"><aside><h2>Survey data</h2>
-<label for="unit">Input units</label><select id="unit"><option value="ft">Feet</option><option value="m">Metres</option></select>
-<p>Applies to every column. Changing units reinterprets the numbers.</p>
+<label for="unit">CSV source units</label><select id="unit"><option value="ft">Feet</option><option value="m">Metres</option></select>
+<p>Choose the file units before importing. Use the header to convert the display. The example CSV is in feet.</p>
 <label for="file">Open CSV</label><input type="file" id="file" accept=".csv">
 <p>Use increasing stations and a common vertical datum. Add a proposed bed for cut &amp; fill.</p>
 <a id="sample" download="section.csv">Example CSV ↓</a>
 <p id="err" role="alert"></p><button id="reset">Restore example</button><hr>
-<div id="water"><label for="stage">Water elevation</label><input id="stage" type="number" step="any"> <span class="u"></span><input aria-label="Adjust water elevation" type="range" id="slider" step="any"><span id="interval"></span><p>Try a candidate bankfull elevation. Confirm it with field evidence.</p></div>
+<div id="water"><label for="stage">Water elevation</label><input id="stage" type="number" step="any"> <span class="u"></span><input aria-label="Adjust water elevation" type="range" id="slider" step="any"><span id="interval"></span><p>This tool sums all submerged spans, including isolated low areas. For centerline-connected width, use Bankfull scenarios in Study area.</p></div>
 <div id="reach" hidden><label for="length">Reach length</label><input type="number" min="0" step="any" id="length" value="100"> <span class="u"></span><p>Assumes this same cross section throughout the reach.</p></div>
 </aside><section><div class="bar"><h2 id="survey"></h2><button id="save">Export results ↓</button></div>
 <div id="legend"></div><svg id="chart" role="img" viewBox="0 0 700 310" aria-label="Bed profile by station"></svg>
@@ -106,22 +125,34 @@ function scaleFor(low,high){
 }
 const $=id=>document.getElementById(id)
 let rows,earth=false,lo,hi,csv
-function loadData(text,name){
- const data=parse(text),z=data.map(r=>r[1])
+const unitName=()=>$('display').value
+const factor=()=>unitName()==='ft'?1/.3048:1
+const dist=v=>Number((v*factor()).toFixed(2))+' '+unitName()
+let rawSurvey,waterM,reachM=30.48
+function loadData(text,name,source=$('unit').value){
+ rawSurvey=parse(text).map(r=>r.map(x=>x*(source==='ft'?.3048:1)))
+ $('survey').textContent=name
+ convertSurvey(true)
+ $('err').textContent='';mode(false)
+}
+function convertSurvey(fresh){
+ const data=rawSurvey.map(r=>r.map(x=>x*factor())),z=data.map(r=>r[1])
  lo=Math.min(...z);hi=Math.max(...z)
  if(lo===hi)hi=lo+1
- rows=data;$('survey').textContent=name
+ rows=data
  const {step,digits,min,max}=scaleFor(lo,hi)
  for(let id of ['stage','slider'])Object.assign($(id),{min,max,step})
  $('stage').value=(Math.round((lo+(hi-lo)*.55)/step)*step).toFixed(digits)
- $('err').textContent='';mode(false)
+ if(fresh)waterM=+$('stage').value/factor()
+ else $('stage').value=+(waterM*factor()).toFixed(2)
+ $('length').value=+(reachM*factor()).toFixed(2)
 }
 function mode(v){
  earth=v;$('xs').setAttribute('aria-pressed',!v);$('vol').setAttribute('aria-pressed',v)
  $('water').hidden=v;$('reach').hidden=!v;draw()
 }
 function draw(){
- const u=$('unit').value,h=+$('stage').value,L=+$('length').value
+ const u=unitName(),h=waterM*factor(),L=reachM*factor()
  document.querySelectorAll('.u').forEach(e=>e.textContent=u)
  $('interval').textContent='Step size · '+$('slider').step+' '+u
  $('slider').value=h
@@ -150,21 +181,31 @@ function draw(){
  $('chart').innerHTML=svg+'<polyline points="'+points(1)+'" fill="none" stroke="#895630" stroke-width="3"/>'+(earth?'<polyline points="'+points(2)+'" stroke="#007468" stroke-dasharray="7 4" stroke-width="3" fill="none"/>':'')
 }
 $('xs').onclick=()=>mode(false);$('vol').onclick=()=>mode(true)
-$('slider').oninput=e=>{$('stage').value=Number(e.target.value).toFixed(scaleFor(lo,hi).digits);draw()}
-for(let id of ['stage','unit','length'])$(id).oninput=draw
+$('slider').oninput=e=>{$('stage').value=Number(e.target.value).toFixed(scaleFor(lo,hi).digits);waterM=+$('stage').value/factor();draw()}
+$('stage').oninput=()=>{waterM=+$('stage').value/factor();draw()}
+$('length').oninput=()=>{reachM=+$('length').value/factor();draw()}
+function unitsChanged(){
+ document.querySelectorAll('.du').forEach(el=>el.textContent=unitName())
+ $('resolution').options[0].textContent=dist(1)
+ $('resolution').options[1].textContent='~'+dist(10)
+ convertSurvey(false);draw()
+ window.dispatchEvent(new Event('displayunits'))
+}
+$('display').onchange=unitsChanged
 $('file').onchange=async e=>{let f=e.target.files[0];if(!f)return
 try{if(f.size>2000000)throw Error('Limit files to 2 MB.');loadData(await f.text(),f.name)}
 catch(ex){$('err').textContent=ex.message+' Previous survey retained.'}e.target.value=''}
 $('sample').href='data:text/csv;charset=utf-8,'+encodeURIComponent(example)
 $('save').onclick=()=>{let link=document.createElement('a');link.download=earth?'earthwork.csv':'geometry.csv';link.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);link.click()}
-$('reset').onclick=()=>{$('unit').value='ft';$('length').value=100;loadData(example,'Sample reach · XS 01')}
-$('reset').click()
+$('reset').onclick=()=>{$('unit').value='ft';reachM=30.48;loadData(example,'Sample reach · XS 01')}
+$('reset').click();unitsChanged()
 </script><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/proj4@2.12.1/dist/proj4.js"></script>
-<script src="profiles.js?v=04"></script>
-<script src="terrain.js?v=04"></script>
-<script src="map.js?v=04"></script></html>
+<script src="bankfull.js?v=05"></script>
+<script src="profiles.js?v=05"></script>
+<script src="terrain.js?v=05"></script>
+<script src="map.js?v=05"></script></html>

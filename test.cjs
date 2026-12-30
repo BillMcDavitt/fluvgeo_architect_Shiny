@@ -36,3 +36,16 @@ assert.throws(()=>extract(grid,reach,0,20))
 grid.z[2520]=-9999
 assert.equal(extract(grid,reach,10,20).long[0].ll[0],21)
 console.log('Profile sampling, perpendicular orientation, reversal and NoData checks passed')
+const {fitTrend,assess,median}=new Function(require('fs').readFileSync('bankfull.js','utf8')+';return {fitTrend,assess,median}')()
+const slope=fitTrend([{s:0,z:10},{s:1,z:9},{s:2,z:8}])
+assert.equal(slope.at(1),9)
+const valley={s:1,samples:[3,2,0,2,3].map((z,i)=>({s:i-2,z:9+z}))}
+const bf=assess(valley,slope,1)
+assert.deepEqual([bf.width,bf.area,bf.mean,bf.max,bf.wd,bf.fp,bf.er],[1,.5,.5,1,2,2,2])
+assert.equal(assess(valley,slope,1.8).status,'Flood width truncated')
+assert.equal(assess(valley,slope,4).status,'Bank outside section')
+assert.equal(assess(valley,slope,0).status,'Center above stage')
+valley.samples[0].z=null
+assert.equal(assess(valley,slope,1).status,'Missing terrain')
+assert.equal(median([2,8,undefined,5,3]),4)
+console.log('Trend, bankfull geometry, flood width, exclusions and medians passed')

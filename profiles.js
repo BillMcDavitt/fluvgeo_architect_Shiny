@@ -1,6 +1,6 @@
 // Metric working coordinates. Native UTM for 1 m grids, local east/north for geographic grids.
 function extractProfiles(d,geometry,spacing,length,reverse=false){
- if(!Number.isFinite(spacing)||!Number.isFinite(length)||spacing<1||length<2||length>5000)throw Error('Use spacing ≥ 1 m and section length from 2 to 5,000 m.')
+ if(!Number.isFinite(spacing)||!Number.isFinite(length)||spacing<1||length<2||length>5000)throw Error(typeof dist==='function'?'Use spacing ≥ '+dist(1)+' and section length from '+dist(2)+' to '+dist(5000):'Invalid spacing or length.')
  const geo=d.epsg===4269,scaleX=geo?111320*Math.cos(d.midY*Math.PI/180):1,scaleY=geo?111130:1
  const sx=d.dx*scaleX,sy=d.dy*scaleY,step=geo?10:1
  const project=p=>{const [x,y]=d.tr.forward(p.slice(0,2));return [(x-d.left)*scaleX,(y-d.top)*scaleY]}
@@ -60,13 +60,14 @@ function extractProfiles(d,geometry,spacing,length,reverse=false){
  if(!sections.length)throw Error('No usable section directions. Try a different line.')
  return {long:best.map(({p,s,z})=>({ll:back(p),s,z})),sections,total,runs,step}
 }
-function profilePlot(svg,points,cursor){
+function profilePlot(svg,points,cursor,extra=[]){
+ points=points.map(p=>({s:p.s*factor(),z:p.z===null?null:p.z*factor()}));cursor*=factor()
  const valid=points.filter(r=>r.z!==null)
  if(!valid.length){svg.innerHTML='';return}
- const z=valid.map(p=>p.z),low=Math.min(...z),high=Math.max(...z),min=low-.1,max=high+.1
+ const z=valid.map(p=>p.z),low=Math.min(...z),high=Math.max(...z),min=Math.min(low,...extra.map(v=>v*factor()))-.1,max=Math.max(high,...extra.map(v=>v*factor()))+.1
  const start=points[0].s,end=points.at(-1).s
  const X=s=>65+600*(s-start)/(end-start),Y=v=>185-152*(v-min)/(max-min)
- let body='<g fill="#325559" font-size="14"><text x="8" y="16">Elevation (m)</text>'
+ let body='<g fill="#325559" font-size="14"><text x="8" y="16">Elevation ('+unitName()+')</text>'
  for(let i=0;i<=4;i++){
  const v=min+(max-min)*i/4,s=start+(end-start)*i/4
  body+='<path stroke="#dae5e0" d="M65 '+Y(v)+'H665"/><text x="59" text-anchor="end" y="'+(Y(v)+4)+'">'+v.toFixed(2)+'</text><text x="'+X(s)+'" text-anchor="middle" y="208">'+Number(s.toFixed(1))+'</text>'
@@ -77,11 +78,28 @@ function profilePlot(svg,points,cursor){
  path+=pen+X(p.s).toFixed(2)+' '+Y(p.z).toFixed(2);pen='L'
  }
  svg.innerHTML=body+'</g><path fill="none" stroke="#006a62" stroke-width="2.5" d="'+path+'"/><path stroke="#b34413" stroke-width="2" stroke-dasharray="5 4" d="M'+X(cursor)+' 25V185"/>'
- svg.setAttribute('aria-label','DEM elevation from '+low.toFixed(2)+' to '+high.toFixed(2)+' metres, '+valid.length+' valid samples')
+ svg.setAttribute('aria-label','DEM elevation from '+low.toFixed(2)+' to '+high.toFixed(2)+' '+unitName()+', '+valid.length+' valid samples')
 }
 function initProfiles(map){
  const layer=L.layerGroup().addTo(map)
  let dem,reach,results,lines=[],index=0
+ const bank=initBank(select,download)
+ let spacingM=25,spanM=120
+ function labels(){
+ for(const [id,v,min,max] of [['spacing',spacingM,1,Infinity],['span',spanM,2,5000]]){
+ const el=$(id);el.min=min*factor();if(isFinite(max))el.max=max*factor()
+ el.value=+(v*factor()).toFixed(2)
+ }
+ if(!results)return
+ results.sections.forEach((r,i)=>{
+ const label=r.id+' · '+dist(r.s)
+ lines[i].setTooltipContent(label);$('sectionChoice').options[i].textContent=label
+ })
+ const complete=results.sections.filter(r=>r.samples.every(p=>p.z!==null)).length
+ message(dist(results.total)+' along the longest continuous DEM segment · '+lines.length+' sections · '+complete+' complete'+(results.runs>1?' · Other disconnected segments omitted.':''))
+ select(index)
+ }
+ window.addEventListener('displayunits',labels)
  const message=s=>$('profileStatus').textContent=s
  function clear(){
  results=null;layer.clearLayers();lines=[];$('plots').hidden=true
@@ -89,14 +107,14 @@ function initProfiles(map){
  message(!dem?'Choose Get terrain above to start.':!reach?'Select a blue reach on the map or draw a centerline.':'Ready to sample the selected line. Distances follow line order.')
  }
  function select(i){
- index=i;$('sectionChoice').selectedIndex=i
+ index=i;bank(results,i);$('sectionChoice').selectedIndex=i
  const section=results.sections[i]
  lines.forEach((l,k)=>l.setStyle({color:k===i?'#ad2d00':'#482c7c',weight:k===i?5:2,opacity:k===i?1:.78}))
  lines[i].bringToFront()
  profilePlot($('longPlot'),results.long,section.s)
  profilePlot($('xsPlot'),section.samples,0)
  const missing=section.samples.filter(p=>p.z===null).length
- $('sampleInfo').textContent=section.id+' · '+section.s.toFixed(1)+' m along line · '+(missing?missing+' samples outside valid terrain. Shorten the section to analyze.':'Full terrain coverage')
+ $('sampleInfo').textContent=section.id+' · '+dist(section.s)+' along line · '+(missing?missing+' samples outside valid terrain. Shorten the section to analyze.':'Full terrain coverage')
  $('analyze').disabled=missing>0
  $('previous').disabled=!i;$('next').disabled=i===lines.length-1
  }
@@ -104,23 +122,23 @@ function initProfiles(map){
  clear()
  if(!reach||!dem)return
  try{
- results=extractProfiles(dem,reach.geometry,+$('spacing').value,+$('span').value,$('reverse').checked)
+ results=extractProfiles(dem,reach.geometry,spacingM,spanM,$('reverse').checked)
  $('sectionChoice').replaceChildren()
  results.sections.forEach((r,i)=>{
  const path=L.polyline(r.samples.filter((_,k,a)=>!k||k===a.length-1).map(p=>[p.ll[1],p.ll[0]])).addTo(layer)
- path.bindTooltip(r.id+' · '+r.s.toFixed(1)+' m').on('click',()=>select(i))
- lines.push(path);$('sectionChoice').add(new Option(r.id+' · '+r.s.toFixed(1)+' m',i))
+ path.bindTooltip(r.id+' · '+dist(r.s)).on('click',()=>select(i))
+ lines.push(path);$('sectionChoice').add(new Option(r.id+' · '+dist(r.s),i))
  })
  const start=results.long[0].ll
- L.circleMarker([start[1],start[0]],{radius:5,color:'#102e30',fillColor:'white',fillOpacity:1}).bindTooltip('0 m · Start').addTo(layer)
+ L.circleMarker([start[1],start[0]],{radius:5,color:'#102e30',fillColor:'white',fillOpacity:1}).bindTooltip('Start · 0').addTo(layer)
  $('plots').hidden=false
- const complete=results.sections.filter(r=>r.samples.every(p=>p.z!==null)).length
- message(results.total+' m along the longest continuous DEM segment · '+lines.length+' sections · '+complete+' complete'+(results.runs>1?' · Other disconnected segments omitted.':''))
- select(Math.floor(lines.length/2))
+ index=Math.floor(lines.length/2);labels()
  }catch(e){message(e.message)}
  }
  $('generate').onclick=generate
- for(const id of ['spacing','span','reverse'])$(id).oninput=clear
+ $('spacing').oninput=e=>{spacingM=+e.target.value/factor();clear()}
+ $('span').oninput=e=>{spanM=+e.target.value/factor();clear()}
+ $('reverse').oninput=clear
  $('sectionChoice').onchange=e=>select(e.target.selectedIndex)
  $('previous').onclick=()=>select(index-1)
  $('next').onclick=()=>select(index+1)
@@ -132,8 +150,11 @@ function initProfiles(map){
  }
  $('analyze').onclick=()=>{
  const section=results.sections[index]
- $('unit').value='m'
- loadData('station,elevation\n'+section.samples.map(p=>[p.s,p.z].join(',')).join('\n'),section.id+' · DEM at '+section.s.toFixed(1)+' m')
+
+ loadData('station,elevation\n'+section.samples.map(p=>[p.s,p.z].join(',')).join('\n'),section.id+' · DEM profile','m')
+ const h=bank.level()
+ if(h*factor()>=lo&&h*factor()<=hi){waterM=h;$('stage').value=+(h*factor()).toFixed(2);draw()}
+ else $('err').textContent='Candidate outside this profile. Showing the default survey level.'
  showMap(false);window.scrollTo(0,0)
  }
  function download(name,content,type='text/csv'){
@@ -141,14 +162,14 @@ function initProfiles(map){
  a.download=name;a.href=URL.createObjectURL(new Blob([content],{type}));a.click()
  setTimeout(()=>URL.revokeObjectURL(a.href),5000)
  }
- const row=p=>[p.s,p.z,...p.ll].join(',')
- $('longCSV').onclick=()=>download('longitudinal.csv','distance_m,elevation_m,longitude,latitude\n'+results.long.map(row).join('\n'))
- $('xsCSV').onclick=()=>download('sections.csv','section,chainage_m,offset_m,elevation_m,longitude,latitude\n'+results.sections.flatMap(r=>r.samples.map(p=>r.id+','+r.s+','+row(p))).join('\n'))
+ const row=p=>[p.s*factor(),p.z===null?'':p.z*factor(),...p.ll].join(',')
+ $('longCSV').onclick=()=>download('longitudinal.csv','distance_'+unitName()+',elevation_'+unitName()+',longitude,latitude\n'+results.long.map(row).join('\n'))
+ $('xsCSV').onclick=()=>download('sections.csv','section,chainage_'+unitName()+',offset_'+unitName()+',elevation_'+unitName()+',longitude,latitude\n'+results.sections.flatMap(r=>r.samples.map(p=>r.id+','+r.s*factor()+','+row(p))).join('\n'))
  $('xsGeo').onclick=()=>{
  const line=(properties,coordinates)=>({type:'Feature',properties,geometry:{type:'LineString',coordinates}})
- const features=[line({kind:'centerline'},results.long.map(p=>p.ll)),...results.sections.map(r=>line({kind:'section',id:r.id,chainage_m:r.s,missing:r.samples.filter(p=>p.z===null).length},[r.samples[0].ll,r.samples.at(-1).ll]))]
+ const features=[line({kind:'centerline'},results.long.map(p=>p.ll)),...results.sections.map(r=>line({kind:'section',id:r.id,['chainage_'+unitName()]:r.s*factor(),missing:r.samples.filter(p=>p.z===null).length},[r.samples[0].ll,r.samples.at(-1).ll]))]
  download('profile-lines.geojson',JSON.stringify({type:'FeatureCollection',features}),'application/geo+json')
  }
- clear()
+ labels();clear()
  return {terrain(d){dem=d;clear();if(d&&reach)generate()},reach(f){reach=f;clear();if(dem&&f)generate()}}
 }

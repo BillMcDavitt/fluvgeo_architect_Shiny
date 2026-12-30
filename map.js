@@ -13,7 +13,11 @@ else initMap()
 function initMap(){
  const home=[42.659817,-70.893661]
  const map=atlas=L.map('atlas',{maxZoom:19,minZoom:3}).setView(home,16)
- L.control.scale().addTo(map)
+ let scale
+ function scaleBar(){
+ scale?.remove();scale=L.control.scale({metric:unitName()==='m',imperial:unitName()==='ft'}).addTo(map)
+ }
+ scaleBar();window.addEventListener('displayunits',()=>{scaleBar();update()})
  const layers=[
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:19}),
  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri, Maxar, Earthstar Geographics, GIS User Community',maxZoom:19}),
@@ -86,7 +90,7 @@ function initMap(){
  for(const id of ['clear','edit'])$(id).disabled=!boundary
  $('exportGeo').disabled=!boundary&&!selected||!!tool
  let area=boundary?L.GeometryUtil.geodesicArea(boundary.getLatLngs()[0]):0
- $('readout').textContent=boundary?(area/10000).toFixed(3)+' ha · '+(area/4046.85642).toFixed(3)+' acres (approx.)':'No boundary yet'
+ $('readout').textContent=boundary?(unitName()==='m'?(area/10000).toFixed(3)+' ha (approx.)':(area/4046.85642).toFixed(3)+' acres (approx.)'):'No boundary yet'
  }
  function stop(){
  tool?.disable();tool=null

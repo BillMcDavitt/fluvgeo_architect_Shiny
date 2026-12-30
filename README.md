@@ -2,6 +2,16 @@
 
 [Open the workbench](https://billmcdavitt.github.io/fluvgeo_architect_Shiny/)
 
+## Version 0.5 · Bankfull scenarios and units
+
+Start with **Get terrain**, then scroll below River profiles to **Bankfull scenarios**. The Ipswich starting scenario is 1 m (3.28 ft) above a least-squares line through the centerline DEM profile. This is a trial height, not observed bankfull stage. Use the slider, inspect individual sections, toggle detrending and download the reach CSV. Review apparent benches against field and hydraulic evidence. The widening check reports the change in connected width between 0.1 m below and above the candidate.
+
+The browser implementation adapts [fluvgeo xs_metrics](https://github.com/FluvialGeomorph/fluvgeo/blob/main/R/xs_metrics.R) (CC0). The fitted line replaces fluvgeo's smoothed detrending reference. Heights are measured from zero relative to the fit. Flood-prone elevation is trend plus twice the candidate offset. Interpolated crossings bound only the wet span connected to station zero. Area integrates linear segments. Mean depth is area/width, W/D is width/mean depth, ER is flood-prone width/bankfull width. Maximum depth refers to the lowest connected DEM point. This is not an exact reproduction of fluvgeo station-count geometry. The independent survey tool sums all wetted spans at the transferred stage.
+
+Missing terrain, dry centers and missing bank crossings exclude sections from geometry medians. A truncated flood-prone span excludes only its width and ER. CSV blanks indicate unavailable results. For the 1 m Ipswich grid and default scenario, 21 of 23 sections support bank metrics and 18 support ER.
+
+**Display units** converts the existing measurements across map, plots, controls, CSV exports and survey calculations. Internally the workbench retains metric values. GeoTIFF source elevations remain metres and GeoJSON coordinates remain longitude/latitude. Select CSV source units before opening a survey. The header toggle converts the displayed survey independently.
+
 ## Version 0.4 · Automatic river profiles
 
 Select **Get terrain** and scroll to **River profiles** beneath the map. The Ipswich example selects USGS NHD via Esri segment 2015332 when available. If needed, select a blue line, import a reach, or draw a centerline in your preferred station order. Click the last vertex again to finish. To change the defaults of 25 m spacing and 120 m full section length, edit either field and select Generate.
@@ -32,13 +42,13 @@ Draw a rectangle by dragging, or click polygon corners and close on the first ve
 
 Leaflet and Leaflet.draw load from unpkg. Map requests share the visible extent with providers. Address searches use OpenStreetMap Nominatim. Streams use [USGS NHD via Esri](https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/USA_Detailed_Streams/FeatureServer/0) with a [USGS fallback](https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/6), up to 400 features per view.
 
-Select Cross sections for survey analysis. Slider increments use 0.1 through 10 units of relief, 0.5 above 10 through 50, and 1 above 50. Sections below 0.5 use finer steps. These thresholds use the selected input units.
+Select Cross sections for survey analysis. Slider increments use 0.1 through 10 units of relief, 0.5 above 10 through 50, and 1 above 50. Sections below 0.5 use finer steps. These thresholds use the selected display units.
 
 Move the water elevation slider on the synthetic survey, select Cut & fill, then export results. The public app runs entirely in the browser. No installer or account is needed. GitHub Pages publishes index.html from main.
 
 ## Use a survey
 
-Provide a plain CSV with station,elevation or station,elevation,proposed as the header. Use 2–10,000 numeric rows in increasing station order, under 2 MB. Select feet or metres for all columns and reach length. Use one vertical datum. Changing units only changes interpretation. Review the example CSV in the app.
+Provide a plain CSV with station,elevation or station,elevation,proposed as the header. Use 2–10,000 numeric rows in increasing station order, under 2 MB. Select feet or metres for all columns and reach length. Use one vertical datum. The header converts displayed values. Review the example CSV in the app.
 
 ## Methods and limits
 
