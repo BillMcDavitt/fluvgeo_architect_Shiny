@@ -10,9 +10,17 @@ The default build uses the [expanded 10 m corridor](../CORRIDOR.md). Choose a di
 
 ## Integration inventory
 
-* [fluvgeo](https://github.com/FluvialGeomorph/fluvgeo/blob/89eb1b8fe0e1bab2f5b21bdc098c66c1184c26d3/R/xs_geometry.R) supplies the unchanged xs_geometry function. The image sources this file with assertthat. The adapter also supports an existing full fluvgeo installation. The full package and its wider GIS dependencies have not been validated.
-* [River Architect](https://github.com/RiverArchitect/riverarchitect/tree/23d1531ea13f188873259d5df7e63936f176d4c8/src/riverarchitect) supplies raster.read, raster.cell_size and volume.surface_volume. Original Python modules run during terrain preparation and at each calculation. No desktop GIS or habitat workflows are included.
+* [fluvgeo](https://github.com/FluvialGeomorph/fluvgeo/blob/89eb1b8fe0e1bab2f5b21bdc098c66c1184c26d3/R/xs_geometry.R) supplies unchanged xs_geometry and xs_metrics functions. The image sources these files with assertthat. The adapter also supports an existing full fluvgeo installation. The full package and its wider GIS dependencies have not been validated.
+* [River Architect](https://github.com/RiverArchitect/riverarchitect/tree/23d1531ea13f188873259d5df7e63936f176d4c8/src/riverarchitect) supplies raster.read, raster.cell_size raster.label_regions, raster.disconnected_mask and volume.surface_volume. Original Python modules run during terrain preparation and at each calculation. No desktop GIS or habitat workflows are included.
 * HydroGeoFetch, RegionalCurve and pyflwdir have not been connected to this prototype. The existing Version 1.4 browser tools remain separate.
+
+## Flood-prone geometry and connectivity
+
+The default transect is 11,500 m downstream of US 1. The selected rise is a trial bankfull offset above the center cell. Both elevations use fluvgeo's 100 ft detrended reference. The flood-prone plane uses twice the rise. Width divided by hydraulic depth uses width squared divided by area. Entrenchment is flood-prone width divided by trial width. The results CSV leaves a ratio blank when either endpoint is wet at the relevant plane. Unused metadata fields carry the text "unknown" because xs_metrics drops incomplete rows.
+
+River Architect connects below-plane cells to the submerged center cell by shared edges. A region cut off by the local window can connect outside it. Cell counts include edge samples and are distinct from the triangulated area. Isolated low areas are potential depressions, without evidence of ponding or fish stranding.
+
+At 0.5 m rise, 49 of 199 sections had dry endpoints at the trial level on each grid. At the higher plane 29 sections qualified on the 1 m grid and 22 on the 10 m grid. The 1 m grid showed isolated lows in 71 windows, versus 27 on the 10 m grid. Windows can overlap. These counts describe sampled windows and depend on resolution.
 
 ## Data and checks
 
