@@ -1,0 +1,9 @@
+services:
+  ipswich:
+    build:
+      context: .
+      dockerfile: integration/Dockerfile
+    ports:
+      - "127.0.0.1:3838:3838"
+    security_opt:
+      - no-new-privileges:true

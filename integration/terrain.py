@@ -1,0 +1,65 @@
+"""Prepare fixed, reproducible transects and River Architect integration probes."""
+import csv, json, sys
+from pathlib import Path
+import numpy as np
+from pyproj import Transformer
+from shapely.geometry import shape
+from shapely.ops import transform
+from riverarchitect import raster, volume
+
+def prepare(dem, route, dest):
+    dest.mkdir(exist_ok=True, parents=True)
+    z, profile = raster.read(str(dem))
+    dx, dy = raster.cell_size(profile)
+    if profile["crs"].to_epsg() != 26919 or dx != dy or dx not in (1, 10):
+        raise ValueError("Expected expanded Ipswich UTM 19N raster at 1 or 10 m")
+    geo = json.loads(route.read_text())
+    line = transform(Transformer.from_crs(4326, 26919, always_xy=True).transform,
+                     shape(geo["features"][1]["geometry"]))
+    valid = np.isfinite(z).sum()
+    if not (19970 < line.length < 19980 and valid == {10:144514,1:14226134}[dx]):
+        raise ValueError("Unexpected corridor or terrain mask")
+    inv = ~profile["transform"]
+    records, summary, windows = [], [], {}
+    for s in range(100, 20000, 100):
+        center = line.interpolate(s)
+        p, q = line.interpolate(s-20), line.interpolate(s+20)
+        normal = np.array([p.y-q.y,q.x-p.x])
+        normal /= np.linalg.norm(normal)
+        def cell(x,y):
+            c,r = inv * (x,y)
+            return int(np.floor(r)), int(np.floor(c))
+        r,c = cell(center.x,center.y)
+        offsets = np.arange(-50,51,dx)
+        heights = np.array([z[cell(*(np.array([center.x,center.y])+normal*i))] for i in offsets])
+        if not np.isfinite(heights).all():
+            continue
+        # Fixed local reference for both engines. No hydraulic connectivity implied.
+        plane = float(z[r,c])+0.5
+        radius = int(50/dx)
+        window = z[r-radius:r+radius+1,c-radius:c+radius+1]
+        windows[str(s)] = window.copy()
+        result = volume.surface_volume(window,dx,dy,plane=plane,reference="BELOW")
+        summary.append([s,plane,result['area_2d'],result['volume'],dx])
+        records.extend([s,i,float(h)] for i,h in zip(offsets,heights))
+    assert len(summary)>=190 and all(0 < a <= 10000.01 and v > 0 for _,_,a,v,_ in summary)
+    flat = volume.surface_volume(np.zeros((3,3)),10,10,plane=1,reference="BELOW")
+    assert abs(flat["volume"]-400)<1e-6
+    for name,header,rows in [('sections','chainage,offset,elevation',records),
+                              ('surfaces','chainage,plane,area,volume,resolution',summary)]:
+        with (dest/(name+'.csv')).open('w',newline='') as f:
+            w=csv.writer(f)
+            w.writerow(header.split(','))
+            w.writerows(rows)
+    np.savez(dest/"windows.npz", **windows)
+    print(f"River Architect | {dx:g} m | {valid} cells | {len(summary)} complete sections",flush=True)
+
+if __name__=="__main__":
+    if sys.argv[1]=="volume":
+        with np.load(Path(sys.argv[2])/"windows.npz") as data:
+            w=data[str(int(sys.argv[3]))]
+            step=100/(w.shape[0]-1)
+            metrics=volume.surface_volume(w,step,step,plane=float(sys.argv[4]),reference="BELOW")
+            print(metrics["area_2d"],metrics["volume"])
+    else:
+        prepare(Path(sys.argv[1]),Path(sys.argv[2]),Path(sys.argv[3]))

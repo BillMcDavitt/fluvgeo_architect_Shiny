@@ -1,0 +1,13 @@
+source("engine.R")
+stopifnot(nrow(surfaces)==199, !anyDuplicated(surfaces$chainage))
+metrics <- do.call(rbind,lapply(surfaces$chainage,function(s) dimensions(section_at(s),.5)))
+stopifnot(all(is.finite(as.matrix(metrics))),all(metrics$area_m2>0),
+          max(abs(metrics$elevation_m-surfaces$plane))<1e-6)
+flat <- dimensions(data.frame(offset=-50:50,elevation=rep(10,101)),.5)
+stopifnot(abs(flat$area_m2-50)<.001, abs(flat$mean_depth_m-.5)<1e-6)
+i <- which(surfaces$chainage==5000)
+v <- surface_at(5000,surfaces$plane[i])
+stopifnot(max(abs(v-unlist(surfaces[i,c("area","volume")])))<.001)
+print(cbind(surfaces[i,],metrics[i,]))
+write.csv(cbind(surfaces,metrics),file.path(root,"check.csv"),row.names=FALSE)
+cat("Both engines passed on",nrow(metrics),"sections.\n")
