@@ -112,3 +112,14 @@ assert.equal(floodGrid(grid09,0).n,2)
 assert.equal(floodGrid(grid09,0).low,3)
 assert.equal(floodGrid(grid09,2).n,4)
 console.log('REM slope, mask, diagonal isolation and reconnection passed')
+
+const {remStation,remRating}=new Function('fitTrend','interpolate',require('fs').readFileSync('rem.js','utf8')+';return {remStation,remRating}')(fitTrend,interpolate)
+const stations=[{ll:[-70.893661,42.659817],s:0,z:7},{ll:[-70.894,42.659817],s:30,z:6}]
+assert.equal(remStation(stations).base,7)
+assert.equal(remStation(stations.map(p=>({...p,ll:[0,0]}))),null)
+for(const [stage,q] of [[5,836.69],[6.57,1620.25],[10.7,4700],[11,null]]){
+ const offset=(19.83+stage)*.3048-7
+ assert.deepEqual(remRating(7,19.83,offset,rating),{stage,q})
+ if(q!==null)assert.equal(interpolate(rating.map(([h,v])=>[v,h]),q),stage)
+}
+console.log('Ipswich REM station distance, datum, stage, flow and rating limits passed')

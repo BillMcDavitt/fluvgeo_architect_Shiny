@@ -43,6 +43,19 @@ function floodGrid(g,level){
  }
  return {wet,n,low}
 }
+function remStation(line){
+ const fit=fitTrend(line)
+ let best=null
+ for(const {ll:[x,y],s} of line){
+  const distance=Math.hypot((x+70.893661)*81900,(y-42.659817)*111120)
+  if(distance<=100&&(!best||distance<best.distance))best={distance,base:fit.at(s)}
+ }
+ return best
+}
+function remRating(base,zero,offset,rating){
+ const stage=+((base+offset)/.3048-zero).toFixed(9)
+ return {stage,q:interpolate(rating,stage)}
+}
 function initREM(){
  const canvas=$('remMap'),ctx=canvas.getContext('2d'),slider=$('remLevel')
  const palettes=[
@@ -51,6 +64,54 @@ function initREM(){
  ['#174563','#39899c','#77b8ae','#bdcd93','#f2d9a5','#b78d68','#fff8ed']]
  const stops=[-.5,0,.25,.6,1.3,3,6]
  let d,g,base,level=0.3048,frame
+ const link=$('linkGage'),kind=$('linkKind'),input=$('linkInput'),obs=$('linkObs')
+ const {rating,stage:records}=ipswichRecords
+ // For repeated discharge at the lower limit choose the lowest tabulated stage.
+ const inverse=rating.map(([h,q])=>[q,h])
+ const peak=records.reduce((i,r,j)=>r[1]>records[i][1]?j:i,0)
+ let station,source='',lastUnits
+ const scale=()=>.3048*factor(),flowScale=()=>scale()**3
+ const flowUnit=()=>unitName()==='ft'?'ft³/s':'m³/s'
+ const fmt=x=>+x.toFixed(4)
+ function sync(){
+  if(!g)return
+  const zero=readGageZero(),ok=station&&Number.isFinite(zero)
+  link.disabled=!ok
+  if(!ok)link.checked=false
+  $('linkInfo').textContent=!station?'Select a centerline within 100 m of the Ipswich gage.':!ok?'Enter a finite assumed zero in Hydrology.':
+   'Nearest profile sample '+dist(station.distance)+' away · fitted elevation '+dist(station.base)+' · assumed zero '+fmt(zero*scale())+' '+unitName()+' NAVD88'
+  $('linkControls').hidden=!link.checked
+  if(!link.checked)return
+  const {stage,q}=remRating(station.base,zero,level,rating)
+  $('linkResult').textContent='Stage '+fmt(stage*scale())+' '+unitName()+' · '+(q===null?'Outside rating — discharge unavailable':'Estimated flow '+fmt(q*flowScale())+' '+flowUnit())
+  const flow=kind.value==='flow'
+  $('linkUnit').textContent=flow?flowUnit():unitName()
+  input.value=flow?(q===null?'':+((q*flowScale()).toPrecision(12))):+((stage*scale()).toPrecision(12))
+  $('linkSource').textContent=source
+  $('linkError').textContent=''
+  if(lastUnits!==unitName()){
+   const selected=obs.value||String(peak)
+   obs.replaceChildren(...records.map(([t,h],i)=>new Option(t.replace('T',' ')+' · '+fmt(h*scale())+' '+unitName()+(i===peak?' · peak':''),i)))
+   obs.value=selected;lastUnits=unitName()
+  }
+ }
+ function apply(observed){
+  const flow=kind.value==='flow',v=input.valueAsNumber
+  const h=observed?records[+obs.value][1]:flow?interpolate(inverse,+(v/flowScale()).toFixed(9)):v/scale()
+  if(!Number.isFinite(h)||h<2-1e-8||h>10.7+1e-8){
+   $('linkError').textContent=flow?'Enter '+(.01*flowScale()).toPrecision(6)+' to '+fmt(4700*flowScale())+' '+flowUnit():'Enter '+fmt(2*scale())+' to '+fmt(10.7*scale())+' '+unitName()
+   return
+  }
+  level=(h+readGageZero())*.3048-station.base
+  source=observed?'Mapped observation · '+records[+obs.value][0].replace('T',' ')+' UTC':''
+  units()
+ }
+ $('linkApply').onclick=()=>apply(false)
+ $('linkUse').onclick=()=>apply(true)
+ $('reviewZero').onclick=()=>$('toHydro').click()
+ link.onchange=()=>{source='';sync()}
+ kind.onchange=sync
+ window.addEventListener('zerochange',()=>{link.checked=false;source='';sync()})
  function paint(){
   if(!g)return
   const colors=palettes[+$('remStyle').value].map(s=>s.match(/\w\w/g).map(x=>parseInt(x,16)))
@@ -83,16 +144,18 @@ function initREM(){
   $('remStats').textContent=area(n)+' connected  ·  '+area(low-n)+' isolated  ·  '+area(low)+' total at or below level ('+(100*low/g.count).toFixed(1)+'% of mapped area)'
  }
  function label(){
+  sync()
   $('remValue').textContent=+level.toFixed(4)===0?'0 '+unitName():+(level*factor()).toFixed(2)+' '+unitName()
   slider.setAttribute('aria-valuetext',$('remValue').textContent)
   $('remTicks').replaceChildren(...stops.map(s=>{const b=document.createElement('span');b.textContent=+(s*factor()).toFixed(2);return b}))
   $('remUnit').textContent=unitName()
  }
  function units(){
-  slider.min=unitName()==='ft'?-3:-1;slider.max=unitName()==='ft'?20:6.1
+  slider.min=Math.min(-1,level)*factor();slider.max=Math.max(6.1,level)*factor()
   slider.step='any';slider.value=level*factor();label();draw()
  }
  slider.oninput=()=>{
+  source=''
   const step=unitName()==='ft'?.1:.05
   level=Math.round(+slider.value/step)*step/factor()
   label();cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)
@@ -130,12 +193,16 @@ function initREM(){
   c.fillRect(115,1550,length*s/factor(),7);c.fillText(length+' '+unitName()+'   /   ↑ Grid north',115,1625)
   c.fillStyle='#afbfcc';c.font='32px sans-serif';c.fillText('USGS 3DEP   /   FluvGeo Architect',115,1770)
   c.fillText('Fitted profile · exploratory model',115,1820)
+  if(link.checked&&m.value!=='off'){
+   c.fillText('USGS 01102000 · assumed zero '+fmt(readGageZero()*scale())+' '+unitName(),115,1890,640)
+   c.fillText($('linkResult').textContent,115,1940,650)
+  }
   out.toBlob(b=>save(b,'river-relief-4k.png'))
  }
  return (dem,data)=>{
-  g=null;$('remPanel').hidden=true
+  station=null;link.checked=false;source='';g=null;$('remPanel').hidden=true
   if(!dem)return
-  d=dem;g=relativeGrid(d,data.long)
+  station=remStation(data.long);d=dem;g=relativeGrid(d,data.long)
   canvas.width=g.w;canvas.height=g.h;canvas.style.aspectRatio=(g.w*g.sx)/(g.h*g.sy)
   const [lon,lat]=data.long[Math.floor(data.long.length/2)].ll
   $('remTitle').value=Math.abs(lon+70.893661)<.005&&Math.abs(lat-42.659817)<.004?'Ipswich River':'River reach'

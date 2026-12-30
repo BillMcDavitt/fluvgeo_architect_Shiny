@@ -121,7 +121,7 @@ function initHydrology(){
  lookup();compare()
  }
  $('ratingStage').oninput=e=>{trial=e.target.valueAsNumber/scale();lookup()}
- $('gageZero').oninput=e=>{zero=e.target.valueAsNumber/scale();compare()}
+ $('gageZero').oninput=e=>{zero=e.target.valueAsNumber/scale();compare();window.dispatchEvent(new Event('zerochange'))}
  $('assume').onchange=compare
  function render(){renderDaily();records('h',h,true);renderPeaks();renderRating()}
  function save(id,name,cols,rows){

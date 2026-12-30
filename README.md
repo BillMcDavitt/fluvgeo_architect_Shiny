@@ -2,11 +2,17 @@
 
 [Open the workbench](https://billmcdavitt.github.io/fluvgeo_architect_Shiny/)
 
+## Version 1.0 · Ipswich gage link
+
+Choose **Study area → Get terrain → Relative elevation & inundation**. Review the assumed gage zero in Hydrology (initially 19.83 ft NAVD88). Check **Link slider** to see stage and estimated flow as you move the slider. Enter a stage or discharge and choose **Apply to map**, or choose **Map observation** for a recorded January 2024 height. The initial selection is the monthly maximum. The observations and provisional rating are bundled snapshots.
+
+The nearest sampled station must be within 100 m of USGS 01102000. Confirm the correct channel and vertical datum independently. Stage in feet equals (fitted station elevation + slider offset in metres) / 0.3048 minus assumed zero in feet. A uniform offset shifts the fitted surface across the DEM. The tool interpolates rating 35 in either direction from 2 to 10.7 ft without extrapolation. For 0.01 ft³/s it uses the lower of the two tabulated stages. An observed stage paired with this later rating does not reconstruct historical discharge or flood extent. Changing the zero or regenerating profiles disconnects the link.
+
 ## Version 0.9 · Relative elevation and inundation
 
 In Study area choose **Get terrain** for the Ipswich reach near 01102000. Generate profiles if needed. Scroll to **Relative elevation & inundation**. Move the slider to compare channel-connected area with all low ground. For a print select Relief only and a color scheme, edit the title and download a 3840 × 2160 PNG. The original palettes draw inspiration from [Dan Coe’s 4K Rivers](https://dancoecarto.com/4k-rivers). No artwork is bundled.
 
-The Float32 GeoTIFF is DEM elevation minus the linear longitudinal trend at the nearest sampled station, in metres, with the DEM grid and mask. Connectivity starts at all eligible sampled centerline cells and uses four neighbors. Geographic grid areas use local metre approximations. The threshold is independent of the bankfull trial and gage stage. This screening model omits flow dynamics, culverts and backwater effects. Check the selected line and profile before interpreting results.
+The Float32 GeoTIFF is DEM elevation minus the linear longitudinal trend at the nearest sampled station, in metres, with the DEM grid and mask. Connectivity starts at all eligible sampled centerline cells and uses four neighbors. Geographic grid areas use local metre approximations. The threshold is independent of the bankfull trial. Gage linking is optional. This screening model omits flow dynamics, culverts and backwater effects. Check the selected line and profile before interpreting results.
 
 ## Version 0.8 · Bankfull sensitivity
 
