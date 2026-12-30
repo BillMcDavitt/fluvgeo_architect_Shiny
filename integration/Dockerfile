@@ -16,7 +16,7 @@ COPY ipswich-corridor.tif ipswich-corridor.geojson ./
 COPY integration/*.py ./
 RUN python3 terrain.py ipswich-corridor.tif ipswich-corridor.geojson /opt/ipswich
 COPY integration/*.R ./
-RUN Rscript check.R && python3 restoration.py /opt/ipswich
+RUN Rscript check.R && python3 restoration.py /opt/ipswich && python3 fish.py /opt/ipswich
 USER 10001:10001
 RUN Rscript server-test.R
 EXPOSE 3838

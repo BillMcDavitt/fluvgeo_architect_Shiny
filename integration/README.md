@@ -2,6 +2,18 @@
 
 This branch adds a local Docker Compose service. The public Version 1.4 site remains on main. No commercial services, keys, uploads or external hosting are configured.
 
+## Version 1.9 | Habitat and recession screening
+
+Select a station and apply the reach. Under Habitat suitability choose a Rainbow / Steelhead Trout life stage and two water rises above the fixed interpolated reference. Set minimum passage depth. Select Analyze recession. If a grading comparison is active, both terrain summaries appear and the maps show the proposed grade. Reapplying reach settings resets grading. Download the default screen for all 20 reaches or export the current study.
+
+**Habitat.** The pinned River Architect Fish.xlsx workbook specifies US customary units. Depth and optional uniform speed are converted from m and m/s to feet and ft/s for sharc.FishDatabase and apply_curve. Default scoring uses depth only. With speed enabled, suitability is the geometric mean of depth and speed scores. Accessible weighted hectares sum cell area multiplied by the score over connected cells. Inaccessible terrain scores zero. These example curves have no Ipswich calibration. Temperature, substrate, cover and spatial velocity fields are absent. This is a partial SHArC integration.
+
+**Isolation.** A passable cell must have at least the specified depth and a side-connected path of such cells to a submerged mapped channel cell inside its reach. River Architect disconnected_mask implements this component rule. At the lower rise each formerly accessible cell is either still accessible, deep enough but newly isolated, shallow but wet, or dry. Separate four-neighbor patches of newly isolated cells are counted, including single pixels. The isolated area does not depend on life stage at fixed passage depth. The isolated_upper_weighted_ha column weights that footprint by upper-stage suitability. This two-level screen does not simulate the timing or speed of drawdown, intermediate pool drainage, swimming, occupancy or mortality. No discharge-to-stage conversion is assumed.
+
+**Exports.** GeoTIFF bands in EPSG 26919 are upper and lower accessible suitability (0–1), then recession class (0 initially inaccessible, 1 stays accessible, 2 newly isolated, 3 shallow, 4 dry). NoData is −9999. The browser map is downsampled. Areas and GeoTIFFs use the selected grid. Cells include the river and stop at reach boundaries. Large differences between resolutions or disconnected paths beyond mapped edges warrant checking in the field.
+
+The 20-reach CSV uses existing terrain, juvenile trout, depth only, 1.0 to 0.5 m rises and 0.10 m minimum passage depth. The 1 m and 10 m scenarios flag 41.82 and 18.52 ha respectively as newly isolated. Neither result counts fish.
+
 ## Version 1.8 | Restoration screening and cut-and-fill
 
 Choose a station and apply its reach settings, then open the restoration screen below the reach map. The 20-reach comparison always uses the same baseline of 0.5 m rise, 20 m nominal width and 0.5 m maximum cut. It ranks the area of formerly isolated low cells that become connected. A zero can mean no eligible site, no feasible straight path, or insufficient excavation.
@@ -71,7 +83,7 @@ Docker builds run a flat surface test, positive area and volume checks, cross-en
 To repeat the test on the full 1 m raster, place the original expanded_1m.tif in the repository root and build the normal service first. Run the following from that root in a POSIX shell. The large raster stays outside the container image used by this command.
 
 ```sh
-docker compose run --rm -v "$PWD/expanded_1m.tif:/data/full.tif:ro" -e IPSWICH_DATA=/tmp/full ipswich sh -ec 'python3 terrain.py /data/full.tif ipswich-corridor.geojson /tmp/full && Rscript check.R && python3 restoration.py /tmp/full && Rscript server-test.R'
+docker compose run --rm -v "$PWD/expanded_1m.tif:/data/full.tif:ro" -e IPSWICH_DATA=/tmp/full ipswich sh -ec 'python3 terrain.py /data/full.tif ipswich-corridor.geojson /tmp/full && Rscript check.R && python3 restoration.py /tmp/full && python3 fish.py /tmp/full && Rscript server-test.R'
 ```
 
 The branch CI uses a standard public Linux runner and publishes no image. The service is intended for a trusted local user. A shared online deployment would require a separate decision about hosting and resource limits.
