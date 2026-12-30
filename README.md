@@ -2,6 +2,16 @@
 
 [Open the workbench](https://billmcdavitt.github.io/fluvgeo_architect_Shiny/)
 
+## Version 0.4 · Automatic river profiles
+
+Select **Get terrain** and scroll to **River profiles** beneath the map. The Ipswich example selects USGS NHD via Esri segment 2015332 when available. If needed, select a blue line, import a reach, or draw a centerline in your preferred station order. Click the last vertex again to finish. To change the defaults of 25 m spacing and 120 m full section length, edit either field and select Generate.
+
+* Click the longitudinal plot or a purple map transect to select a section. The dashed line on the long plot marks its station. The cross-section plot uses signed offset with positive values to the left looking along the line. Line order does not establish flow direction. Reverse direction changes the origin and orientation.
+* Open in Cross sections replaces the current survey with a metric snapshot of one complete section. The water slider is a scenario, not an observed stage. Reopen a section after changing terrain to update that snapshot.
+* Download the longitudinal CSV, combined section CSV, or WGS84 GeoJSON lines for GIS. Blank elevations indicate missing terrain. Transect endpoints retain the requested length even outside the polygon. The GIS export is a collection of lines for external use, not a single-reach import.
+* Profiles use the longest consecutive run of valid centerline samples, measured in UTM or an approximate local metric plane for the geographic grid. Elevations use the containing pixel at 1 m or approximately 10 m intervals. Sections use a local chord perpendicular, with half-window bounded by the sample interval and 15 m. At tight bends inspect transects for intersections. Section spacing is independent of DEM resolution. At most 251 sections and 300,000 sample intervals are supported.
+* The default 1 m Ipswich test yielded 550 m, 23 sections and 22 with full coverage. The first had 41 missing samples. The model can show water, vegetation artifacts or structures. It cannot establish submerged channel geometry, bankfull stage or a surveyed bed slope.
+
 ## Version 0.3 · Ipswich River terrain
 
 The example polygon covers approximately 20 ha around [USGS 01102000](https://waterdata.usgs.gov/monitoring-location/USGS-01102000/) in Ipswich, Massachusetts. This is an illustrative boundary, not a delineated watershed. Draw or import a different boundary before retrieval if needed.
