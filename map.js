@@ -11,8 +11,8 @@ $('sectionsBtn').onclick=()=>showMap(false)
 if(!window.L||!L.Draw)$('notice').textContent='Map libraries unavailable. Check your connection or use Cross sections.'
 else initMap()
 function initMap(){
- const home=[39.324,-77.735]
- const map=atlas=L.map('atlas',{maxZoom:19,minZoom:3}).setView(home,14)
+ const home=[42.659817,-70.893661]
+ const map=atlas=L.map('atlas',{maxZoom:19,minZoom:3}).setView(home,16)
  L.control.scale().addTo(map)
  const layers=[
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:19}),
@@ -24,7 +24,41 @@ function initMap(){
  const say=s=>$('notice').textContent=s
  $('base').onchange=()=>{map.removeLayer(base);base=layers[$('base').selectedIndex].addTo(map);say('')}
  for(const layer of layers)layer.on('tileerror',()=>{if(layer===base)say('Some map tiles failed. Try another basemap or zoom out.')})
- $('home').onclick=()=>{marker?.remove();map.setView(home,14);say('')}
+ const terrain=initTerrain(map)
+ const stations=L.layerGroup().addTo(map)
+ let queryId=0,previousRing
+ $('gages').onclick=async()=>{
+ const id=++queryId,sites=$('sites')
+ stations.clearLayers();sites.textContent='Finding stream sites…'
+ try{
+ // HydroGeoFetch get_nwis bounding-box workflow, using the USGS Water Data API.
+ const bbox=boundary.getBounds().toBBoxString().split(',').map(x=>Number(x).toFixed(7)).join(',')
+ const ring=boundary.toGeoJSON(10).geometry.coordinates[0]
+ const params=new URLSearchParams({bbox,f:'json',site_type_code:'ST',limit:100})
+ const data=await (await fetch('https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items?'+params,{signal:AbortSignal.timeout(15000)})).json()
+ if(id!==queryId)return
+ sites.textContent='Stream monitoring sites in boundary'
+ let n=0
+ for(const f of data.features){
+ const [x,y]=f.geometry.coordinates,p=f.properties
+ if(!inside(x,y,ring)||!/^USGS-[0-9]+$/.test(p.id))continue
+ const link=document.createElement('a')
+ link.href='https://waterdata.usgs.gov/monitoring-location/'+p.id+'/'
+ link.target='_blank';link.rel='noopener';link.textContent=p.id
+ link.title=p.monitoring_location_name;sites.append(' ',link);n++
+ if(p.id!=='USGS-01102000')L.circleMarker([y,x],{color:'white',fillColor:'#803995',fillOpacity:1,radius:7}).bindTooltip(p.id).addTo(stations)
+ }
+ if(!n)sites.textContent='No stream sites in returned records.'
+ if(data.features.length>=100)sites.append(' First 100 records only.')
+ }catch{if(id===queryId)sites.textContent='USGS station search unavailable. Please retry.'}
+ }
+ L.circleMarker(home,{color:'white',fillColor:'#b33e12',fillOpacity:1,weight:3,radius:9}).addTo(map).bindTooltip('USGS 01102000',{permanent:true,direction:'top',offset:[0,-9]}).bindPopup('Ipswich River near Ipswich, MA • USGS 01102000')
+ $('home').onclick=()=>{
+ if(boundary&&!confirm('Replace the current boundary with the Ipswich example?'))return
+ marker?.remove();stop();choose(null);map.setView(home,16)
+ replace(L.polygon([[42.6613,-70.8975],[42.6616,-70.8925],[42.6602,-70.8898],[42.6582,-70.8908],[42.6579,-70.8965]],style))
+ map.fitBounds(boundary.getBounds(),{padding:[28,28]})
+ }
  $('search').onsubmit=async e=>{
  e.preventDefault()
  const q=$('where').value.trim()
@@ -43,6 +77,10 @@ function initMap(){
  finally{setTimeout(()=>$('find').disabled=false,1100)}
  }
  function update(){
+ const signature=JSON.stringify(boundary?.getLatLngs())
+ if(previousRing!==signature){queryId++;stations.clearLayers();$('sites').textContent='';previousRing=signature}
+ $('gages').disabled=!boundary||!!tool||!!boundary?.editing?.enabled()
+ terrain(boundary,!!tool||!!boundary?.editing?.enabled())
  for(const id of ['clear','edit'])$(id).disabled=!boundary
  $('exportGeo').disabled=!boundary&&!selected||!!tool
  let area=boundary?L.GeometryUtil.geodesicArea(boundary.getLatLngs()[0]):0
@@ -72,7 +110,7 @@ function initMap(){
  $('polygon').onclick=()=>start('Polygon')
  $('edit').onclick=()=>{
  if(boundary.editing.enabled())return stop()
- stop();boundary.editing.enable();$('edit').textContent='Done'
+ stop();boundary.editing.enable();update();$('edit').textContent='Done'
  $('help').textContent='Drag handles to reshape the boundary. Choose Done when finished.'
  }
  $('clear').onclick=()=>{stop();boundary.remove();boundary=null;update()}
@@ -144,6 +182,7 @@ function initMap(){
  }catch{if(!ctrl.signal.aborted)$('flow').textContent='USGS unavailable. Pan to retry or import a reach.'}
  },450)
  }
+ $('home').click()
  map.on('moveend',refresh);$('streams').onchange=refresh;refresh()
  $('exportGeo').onclick=()=>{
  const list=[]
