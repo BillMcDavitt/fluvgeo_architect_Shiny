@@ -2,6 +2,12 @@
 
 [Open the workbench](https://billmcdavitt.github.io/fluvgeo_architect_Shiny/)
 
+## Version 0.9 · Relative elevation and inundation
+
+In Study area choose **Get terrain** for the Ipswich reach near 01102000. Generate profiles if needed. Scroll to **Relative elevation & inundation**. Move the slider to compare channel-connected area with all low ground. For a print select Relief only and a color scheme, edit the title and download a 3840 × 2160 PNG. The original palettes draw inspiration from [Dan Coe’s 4K Rivers](https://dancoecarto.com/4k-rivers). No artwork is bundled.
+
+The Float32 GeoTIFF is DEM elevation minus the linear longitudinal trend at the nearest sampled station, in metres, with the DEM grid and mask. Connectivity starts at all eligible sampled centerline cells and uses four neighbors. Geographic grid areas use local metre approximations. The threshold is independent of the bankfull trial and gage stage. This screening model omits flow dynamics, culverts and backwater effects. Check the selected line and profile before interpreting results.
+
 ## Version 0.8 · Bankfull sensitivity
 
 Open **Sensitivity → Get terrain and run** for the Ipswich example. For other sites, generate profiles in Study area first. The default run tests 39 heights from 0.10 through 2.00 m in 0.05 m steps above the fitted DEM trend. Choose 5–201 heights with a positive step. The final height is the last full step inside the range. Reduce the number of samples for very large reaches.

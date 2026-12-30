@@ -1,0 +1,144 @@
+// Coordinates in local metres. Nearest sampled station via a balanced 2D tree.
+function relativeGrid(d,line){
+ const {w,h,dx,dy}=d,geo=d.epsg===4269
+ const sx=geo?dx*111320*Math.cos(d.midY*Math.PI/180):dx,sy=geo?dy*111130:dy
+ const fit=fitTrend(line),seeds=[],z=new Float32Array(w*h).fill(ND)
+ const points=line.map(p=>{
+  const [x,y]=d.tr.forward(p.ll.slice()),u=(x-d.left)/dx,v=(d.top-y)/dy
+  if(u>=0&&u<w&&v>=0&&v<h)seeds.push(Math.floor(v)*w+Math.floor(u))
+  return [u*sx,v*sy,fit.at(p.s)]
+ })
+ function tree(a,k=0){
+  if(!a.length)return null
+  a.sort((p,q)=>p[k]-q[k])
+  const m=a.length>>1
+  return {p:a[m],k,l:tree(a.slice(0,m),1-k),r:tree(a.slice(m+1),1-k)}
+ }
+ const root=tree(points)
+ let best,base,count=0
+ function visit(t,x,y){
+  if(!t)return
+  const a=x-t.p[0],b=y-t.p[1],r=a*a+b*b,c=t.k?b:a
+  if(r<best){best=r;base=t.p[2]}
+  visit(c<0?t.l:t.r,x,y)
+  if(c*c<=best)visit(c<0?t.r:t.l,x,y)
+ }
+ for(let i=0;i<z.length;i++)if(d.z[i]!==ND){
+  best=Infinity;visit(root,(i%w+.5)*sx,(Math.floor(i/w)+.5)*sy)
+  z[i]=d.z[i]-base;count++
+ }
+ return {w,h,z,sx,sy,seeds,count}
+}
+function floodGrid(g,level){
+ const {w,z,seeds}=g,wet=new Uint8Array(z.length),queue=new Int32Array(z.length)
+ let n=0,low=0
+ for(let i=0;i<z.length;i++)if(z[i]!==ND&&z[i]<=level){wet[i]=1;low++}
+ function add(i){if(wet[i]===1){wet[i]=2;queue[n++]=i}}
+ seeds.forEach(add)
+ for(let j=0;j<n;j++){
+  const i=queue[j]
+  if(i%w)add(i-1)
+  if(i%w<w-1)add(i+1)
+  add(i-w);add(i+w)
+ }
+ return {wet,n,low}
+}
+function initREM(){
+ const canvas=$('remMap'),ctx=canvas.getContext('2d'),slider=$('remLevel')
+ const palettes=[
+ ['#f9fff1','#6af9da','#19b8bb','#185783','#21234d','#0b1022','#080f18'],
+ ['#fff9c9','#ffb349','#fc5267','#a62f75','#502065','#1c1846','#0a0e24'],
+ ['#174563','#39899c','#77b8ae','#bdcd93','#f2d9a5','#b78d68','#fff8ed']]
+ const stops=[-.5,0,.25,.6,1.3,3,6]
+ let d,g,base,level=0.3048,frame
+ function paint(){
+  if(!g)return
+  const colors=palettes[+$('remStyle').value].map(s=>s.match(/\w\w/g).map(x=>parseInt(x,16)))
+  base=ctx.createImageData(g.w,g.h)
+  for(let i=0;i<g.z.length;i++){
+   const z=g.z[i]
+   if(z===ND)continue
+   let j=1
+   while(j<6&&z>stops[j])j++
+   const f=Math.max(0,Math.min(1,(z-stops[j-1])/(stops[j]-stops[j-1])))
+   const light=Math.max(.38,1+1.35*(shade(d.z,i,g.w,g.sx,g.sy)-.707))
+   for(let k=0;k<3;k++)base.data[4*i+k]=light*((1-f)*colors[j-1][k]+f*colors[j][k])
+   base.data[4*i+3]=255
+  }
+  const bar=$('remKey')
+  bar.style.background='linear-gradient(to right,'+palettes[+$('remStyle').value].join(',')+')'
+  draw()
+ }
+ function draw(){
+  if(!g)return
+  const mode=$('remMode').value,{wet,n,low}=floodGrid(g,level)
+  const image=ctx.createImageData(g.w,g.h)
+  image.data.set(base.data)
+  if(mode!=='off')for(let i=0;i<wet.length;i++)if(wet[i]>=(mode==='all'?1:2)){
+   const a=Math.min(1,(level-g.z[i])/1.5)
+   image.data[4*i]=15;image.data[4*i+1]=162-99*a;image.data[4*i+2]=255-70*a
+  }
+  ctx.putImageData(image,0,0)
+  const area=v=>(v*g.sx*g.sy/(unitName()==='ft'?4046.8564224:10000)).toFixed(3)+(unitName()==='ft'?' ac':' ha')
+  $('remStats').textContent=area(n)+' connected  ·  '+area(low-n)+' isolated  ·  '+area(low)+' total at or below level ('+(100*low/g.count).toFixed(1)+'% of mapped area)'
+ }
+ function label(){
+  $('remValue').textContent=+level.toFixed(4)===0?'0 '+unitName():+(level*factor()).toFixed(2)+' '+unitName()
+  slider.setAttribute('aria-valuetext',$('remValue').textContent)
+  $('remTicks').replaceChildren(...stops.map(s=>{const b=document.createElement('span');b.textContent=+(s*factor()).toFixed(2);return b}))
+  $('remUnit').textContent=unitName()
+ }
+ function units(){
+  slider.min=unitName()==='ft'?-3:-1;slider.max=unitName()==='ft'?20:6.1
+  slider.step='any';slider.value=level*factor();label();draw()
+ }
+ slider.oninput=()=>{
+  const step=unitName()==='ft'?.1:.05
+  level=Math.round(+slider.value/step)*step/factor()
+  label();cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)
+ }
+ slider.onkeydown=e=>{
+  if(!['ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].includes(e.key))return
+  e.preventDefault();slider.value=level*factor()+(['ArrowUp','ArrowRight'].includes(e.key)?1:-1)*(unitName()==='ft'?.1:.05);slider.oninput()
+ }
+ $('remStyle').onchange=paint;$('remMode').onchange=draw
+ window.addEventListener('displayunits',units)
+ function save(blob,name){
+  const link=document.createElement('a');link.download=name;link.href=URL.createObjectURL(blob);link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+ }
+ $('remTif').onclick=()=>save(new Blob([encodeDEM({...d,z:g.z})],{type:'image/tiff'}),'relative_elevation_m.tif')
+ $('remPNG').onclick=()=>{
+  draw()
+  const out=document.createElement('canvas');out.width=3840;out.height=2160
+  const c=out.getContext('2d'),s=Math.min(2980/(g.w*g.sx),2040/(g.h*g.sy)),w=g.w*g.sx*s,h=g.h*g.sy*s
+  c.fillStyle='#080f18';c.fillRect(0,0,3840,2160)
+  c.imageSmoothingQuality='high';c.drawImage(canvas,2290-w/2,1080-h/2,w,h)
+  c.fillStyle='#90e4cd';c.font='32px sans-serif';c.fillText('R I V E R   /   0 9',115,370)
+  c.fillStyle='white';c.font='94px Georgia';c.fillText($('remTitle').value.trim()||'River reach',110,535,640)
+  c.font='39px sans-serif';c.fillText('Relative elevation ('+unitName()+')',115,680)
+  palettes[+$('remStyle').value].forEach((color,i)=>{
+   c.fillStyle=color;c.fillRect(115,750+i*75,95,74);c.fillStyle='white'
+   c.fillText($('remTicks').children[i].textContent,245,803+i*75)
+  })
+  const m=$('remMode')
+  if(m.value!=='off'){
+   c.fillStyle='#109fff';c.fillRect(115,1340,95,55);c.fillStyle='white'
+   c.fillText(m.selectedOptions[0].text+' · '+$('remValue').textContent,245,1382,510)
+  }
+  const length=10**Math.floor(Math.log10(520*factor()/s))
+  c.fillRect(115,1550,length*s/factor(),7);c.fillText(length+' '+unitName()+'   /   ↑ Grid north',115,1625)
+  c.fillStyle='#afbfcc';c.font='32px sans-serif';c.fillText('USGS 3DEP   /   FluvGeo Architect',115,1770)
+  c.fillText('Fitted profile · exploratory model',115,1820)
+  out.toBlob(b=>save(b,'river-relief-4k.png'))
+ }
+ return (dem,data)=>{
+  g=null;$('remPanel').hidden=true
+  if(!dem)return
+  d=dem;g=relativeGrid(d,data.long)
+  canvas.width=g.w;canvas.height=g.h;canvas.style.aspectRatio=(g.w*g.sx)/(g.h*g.sy)
+  const [lon,lat]=data.long[Math.floor(data.long.length/2)].ll
+  $('remTitle').value=Math.abs(lon+70.893661)<.005&&Math.abs(lat-42.659817)<.004?'Ipswich River':'River reach'
+  $('remPanel').hidden=false;paint();units()
+ }
+}

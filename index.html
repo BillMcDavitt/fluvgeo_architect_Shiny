@@ -11,7 +11,7 @@
 <style>
 header{flex-wrap:wrap}header button{background:transparent;color:white;border:1px solid #749493;padding:7px 13px}header button[aria-pressed=true]{background:#dbf2e7;color:#123f40}#atlas{height:clamp(440px,66vh,820px);isolation:isolate;background:#dde8e6;border-radius:12px}#tools{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}#tools button{font-size:14px;padding:8px}#where{width:100%;padding:10px;border-radius:6px;border:1px solid #799996}#mapview .layout{grid-template-columns:306px 1fr}#mapview aside{padding:18px}#mapview select{width:100%}#mapview hr{margin:14px 0}#readout{font-size:14px}button:disabled{opacity:.52;cursor:default}#mapview p{margin:9px 0}#notice{color:#8b3805}#atlas .leaflet-control-attribution{max-width:75vw}#selected{overflow-wrap:anywhere}#mapview h1{margin-bottom:22px}@media(max-width:800px){#mapview .layout{grid-template-columns:1fr}header a{display:none}header b{width:100%}#mapview aside{padding:15px}#atlas{height:55vh}}
 </style>
-<main id="mapview"><small>FLUVIAL GEOMORPHOLOGY &nbsp; / &nbsp; 0.8</small><h1>Study area</h1>
+<main id="mapview"><small>FLUVIAL GEOMORPHOLOGY &nbsp; / &nbsp; 0.9</small><h1>Study area</h1>
 <div class="layout"><aside>
 <form id="search"><label for="where">Address or latitude, longitude</label><input id="where" placeholder="42.659817, -70.893661" required maxlength="220"><div id="tools"><button id="find">Find location</button><button type="button" id="home">Ipswich example</button></div></form>
 <label for="base">Basemap</label><select id="base"><option>Street map</option><option>Aerial imagery</option><option>USGS topographic</option></select>
@@ -38,7 +38,21 @@ header{flex-wrap:wrap}header button{background:transparent;color:white;border:1p
 <div class="terrainBar"><button id="drawLine">Draw centerline</button><label><input type="checkbox" id="reverse"> Reverse direction</label></div>
 <div class="terrainBar"><label>Spacing (<span class="du"></span>) <input id="spacing" type="number" min="1" step="any" value="25"></label><label>Full length (<span class="du"></span>) <input id="span" type="number" min="2" max="5000" step="any" value="120"></label><button id="generate">Generate</button></div>
 <p id="profileStatus" role="status"></p>
-<div id="plots" hidden>
+<details id="remPanel" hidden open style="margin:20px 0;padding:16px;background:#edf5f3;border-radius:12px">
+<summary style="cursor:pointer;font-size:19px;font-weight:bold">Relative elevation &amp; inundation</summary>
+<p>Height above the fitted river profile. Blue shows modeled inundation. Select Relief only for a clear view of the land.</p>
+<div class="bar"><label>Map style <select id="remStyle"><option value="0">Tidal jade</option><option value="1">Magenta dusk</option><option value="2">Terrain</option></select></label>
+<label>Water overlay <select id="remMode"><option value="connected">Connected</option><option value="all">All low areas</option><option value="off">Relief only</option></select></label></div>
+<canvas id="remMap" style="display:block;background:#080f18;width:100%;height:auto;margin:14px 0" aria-label="Relative elevation map with grid north up"></canvas>
+<div>Relative elevation (<span id="remUnit"></span>) · shaded relief</div>
+<div id="remKey" style="height:12px;margin:6px 0"></div><div id="remTicks" style="display:flex;justify-content:space-between;font-size:13px"></div>
+<p><label for="remLevel"><b>Inundation level</b></label> <output id="remValue"></output></p>
+<input type="range" id="remLevel" style="width:100%;accent-color:#076e89">
+<p id="remStats" role="status"></p>
+<div class="bar"><label>Print title <input id="remTitle" maxlength="45"></label><button id="remPNG">4K PNG ↓</button><button id="remTif">REM GeoTIFF (m) ↓</button></div>
+<p>Each DEM cell uses the fitted elevation at the nearest sampled river station. Connected cells reach a submerged centerline sample through low cells sharing edges inside the boundary. Areas are approximate and update even with the overlay hidden.</p>
+<p>This is a terrain screening tool. It does not predict flooding or use observed gage stage. Bridges, missing bathymetry, tight bends and clipped edges can distort results. The print enlarges the original DEM without adding detail.</p>
+</details><div id="plots" hidden>
 <h3>Longitudinal profile</h3>
 <svg id="longPlot" role="img" viewBox="0 0 700 222"></svg>
 <p>Distance along line (<span class="du"></span>) · Click the plot or a map transect to select a section.</p>
@@ -70,7 +84,7 @@ header{flex-wrap:wrap}header button{background:transparent;color:white;border:1p
 <p id="help" role="status">Pan and zoom to explore. Select a blue stream segment to highlight it in orange.</p>
 <p>Boundaries and reaches are independent of the survey. Export before reloading. Terrain and station searches share the boundary extent with USGS. Map views are sent to tile and stream providers. Address searches go to OpenStreetMap Nominatim.</p></div></div></main>
 <main id="sensitivity" hidden>
-<small>REACH ANALYSIS &nbsp; / &nbsp; 0.8</small><h1>Bankfull sensitivity</h1>
+<small>REACH ANALYSIS &nbsp; / &nbsp; 0.9</small><h1>Bankfull sensitivity</h1>
 <p>Test a range of heights above the fitted centerline. Inspect a possible bench, compare regional geometry and check the gage record before applying a trial height.</p>
 <section id="sEmpty"><h2>Start with a terrain profile</h2><p id="sIntro">The Ipswich example uses a 1 m DEM with 25 m spacing and 120 m sections. Use the current boundary and selected reach, or go to the map to change them.</p><button id="sStart">Get terrain and run</button> <button id="sMap">Go to terrain</button></section>
 <div id="sWork" hidden>
@@ -298,6 +312,6 @@ $('reset').click();unitsChanged()
 <script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/proj4@2.12.1/dist/proj4.js"></script>
 <script src="ipswich.js"></script><script src="hydrology.js?v=07"></script><script src="bankfull.js?v=08"></script>
-<script src="profiles.js?v=08"></script>
+<script src="rem.js?v=09"></script><script src="profiles.js?v=09"></script>
 <script src="terrain.js?v=06"></script>
 <script src="regional.js?v=07"></script><script src="sensitivity.js?v=08"></script><script src="map.js?v=07"></script></html>

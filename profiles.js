@@ -81,6 +81,7 @@ function profilePlot(svg,points,cursor,extra=[]){
  svg.setAttribute('aria-label','DEM elevation from '+low.toFixed(2)+' to '+high.toFixed(2)+' '+unitName()+', '+valid.length+' valid samples')
 }
 function initProfiles(map){
+ const rem=initREM()
  const layer=L.layerGroup().addTo(map)
  let dem,reach,results,lines=[],index=0
  const bank=initBank(select,download)
@@ -102,6 +103,7 @@ function initProfiles(map){
  window.addEventListener('displayunits',labels)
  const message=s=>$('profileStatus').textContent=s
  function clear(){
+ rem(null)
  window.dispatchEvent(new CustomEvent('sensitivitydata',{detail:null}))
  window.dispatchEvent(new CustomEvent('scenariochange',{detail:null}));results=null;layer.clearLayers();lines=[];$('plots').hidden=true
  $('generate').disabled=!dem||!reach
@@ -133,7 +135,7 @@ function initProfiles(map){
  const start=results.long[0].ll
  L.circleMarker([start[1],start[0]],{radius:5,color:'#102e30',fillColor:'white',fillOpacity:1}).bindTooltip('Start · 0').addTo(layer)
  $('plots').hidden=false
- index=Math.floor(lines.length/2);labels()
+ index=Math.floor(lines.length/2);labels();rem(dem,results)
  }catch(e){message(e.message)}
  }
  $('generate').onclick=generate
