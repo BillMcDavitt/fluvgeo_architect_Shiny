@@ -2,6 +2,12 @@
 
 [Open the workbench](https://billmcdavitt.github.io/fluvgeo_architect_Shiny/)
 
+## Version 1.1 · Latest USGS observations
+
+Open **Study area → Get terrain → Relative elevation & inundation**. Review the assumed zero, check **Link slider**, then choose **Get latest USGS data & map**. Repeat to refresh. The browser requests [latest continuous observations](https://api.waterdata.usgs.gov/ogcapi/v0/collections/latest-continuous/items?f=json&monitoring_location_id=USGS-01102000&limit=100) for USGS-01102000. No key or installation is needed. USGS service limits and outages may interrupt refresh.
+
+Stage (00065) shifts the fitted surface using the assumed zero. Reported discharge (00060) is displayed independently of the stored rating estimate. Check both UTC timestamps, qualifiers and provisional status. A missing stage or one older than two hours leaves the map unchanged. This age cutoff is a workbench choice. Missing discharge does not prevent stage mapping. Manual changes detach the map from the observation. The PNG records the linked readings. The REM GeoTIFF remains independent of the water level. This is a terrain scenario, unsuitable for emergency decisions.
+
 ## Version 1.0 · Ipswich gage link
 
 Choose **Study area → Get terrain → Relative elevation & inundation**. Review the assumed gage zero in Hydrology (initially 19.83 ft NAVD88). Check **Link slider** to see stage and estimated flow as you move the slider. Enter a stage or discharge and choose **Apply to map**, or choose **Map observation** for a recorded January 2024 height. The initial selection is the monthly maximum. The observations and provisional rating are bundled snapshots.

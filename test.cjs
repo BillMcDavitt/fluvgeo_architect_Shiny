@@ -123,3 +123,14 @@ for(const [stage,q] of [[5,836.69],[6.57,1620.25],[10.7,4700],[11,null]]){
  if(q!==null)assert.equal(interpolate(rating.map(([h,v])=>[v,h]),q),stage)
 }
 console.log('Ipswich REM station distance, datum, stage, flow and rating limits passed')
+
+const {ipswichLatest,recentReading}=new Function(require('fs').readFileSync('rem.js','utf8')+';return {ipswichLatest,recentReading}')()
+const now11=Date.parse('2026-12-30T13:19Z')
+const obs11=(value,extra={})=>({properties:{monitoring_location_id:'USGS-01102000',statistic_id:'00011',parameter_code:'00065',unit_of_measure:'ft',time:'2026-12-30T13:00Z',value,...extra}})
+const report11=ipswichLatest({features:[obs11('6.81'),obs11('1740',{parameter_code:'00060',unit_of_measure:'ft^3/s',time:'2026-12-30T10:00Z'}),obs11(5,{time:'2026-12-30T12:00Z'})]},now11)
+assert.equal(report11.stage.value,6.81)
+assert.equal(report11.flow.value,1740)
+assert(recentReading(report11.stage,now11))
+assert(!recentReading(report11.flow,now11))
+assert.equal(ipswichLatest({features:[obs11(null),obs11('Ice'),obs11(''),obs11(-999999),obs11(7,{unit_of_measure:'m'}),obs11(6,{monitoring_location_id:'other'}),obs11(8,{time:'2027-01-01T00:00Z'})]},now11).stage,null)
+console.log('Live record selection, units, timing, station and missing values passed')

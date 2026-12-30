@@ -11,7 +11,7 @@
 <style>
 header{flex-wrap:wrap}header button{background:transparent;color:white;border:1px solid #749493;padding:7px 13px}header button[aria-pressed=true]{background:#dbf2e7;color:#123f40}#atlas{height:clamp(440px,66vh,820px);isolation:isolate;background:#dde8e6;border-radius:12px}#tools{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}#tools button{font-size:14px;padding:8px}#where{width:100%;padding:10px;border-radius:6px;border:1px solid #799996}#mapview .layout{grid-template-columns:306px 1fr}#mapview aside{padding:18px}#mapview select{width:100%}#mapview hr{margin:14px 0}#readout{font-size:14px}button:disabled{opacity:.52;cursor:default}#mapview p{margin:9px 0}#notice{color:#8b3805}#atlas .leaflet-control-attribution{max-width:75vw}#selected{overflow-wrap:anywhere}#mapview h1{margin-bottom:22px}@media(max-width:800px){#mapview .layout{grid-template-columns:1fr}header a{display:none}header b{width:100%}#mapview aside{padding:15px}#atlas{height:55vh}}
 </style>
-<main id="mapview"><small>FLUVIAL GEOMORPHOLOGY &nbsp; / &nbsp; 1.0</small><h1>Study area</h1>
+<main id="mapview"><small>FLUVIAL GEOMORPHOLOGY &nbsp; / &nbsp; 1.1</small><h1>Study area</h1>
 <div class="layout"><aside>
 <form id="search"><label for="where">Address or latitude, longitude</label><input id="where" placeholder="42.659817, -70.893661" required maxlength="220"><div id="tools"><button id="find">Find location</button><button type="button" id="home">Ipswich example</button></div></form>
 <label for="base">Basemap</label><select id="base"><option>Street map</option><option>Aerial imagery</option><option>USGS topographic</option></select>
@@ -55,13 +55,19 @@ header{flex-wrap:wrap}header button{background:transparent;color:white;border:1p
 <label><input type="checkbox" id="linkGage"> Link slider using this assumed gage zero</label>
 <button id="reviewZero">Review zero in Hydrology</button>
 <div id="linkControls" hidden>
+<div style="border-left:4px solid #087368;padding:12px;background:#edf7f5;margin-top:12px">
+<button id="liveMap" style="background:#08665d;color:white">Get latest USGS data &amp; map</button>
+<a href="https://waterdata.usgs.gov/monitoring-location/USGS-01102000/" target="_blank" rel="noopener">Station record ↗</a>
+<p id="liveStatus" role="status"></p><div id="liveReport"></div>
+<p>Refresh on demand. Gage height sets the map. USGS discharge is shown separately. Readings can lag and may be revised.</p>
+</div>
 <p id="linkResult" role="status" style="font-size:1.1em;font-weight:bold;color:#08665d"></p>
 <div class="bar"><label>Set by <select id="linkKind"><option value="stage">Gage height</option><option value="flow">Discharge</option></select></label>
 <label><span id="linkUnit"></span> <input type="number" step="any" id="linkInput" style="width:110px"></label><button id="linkApply">Apply to map</button></div>
 <p id="linkError" role="alert"></p>
 <div class="bar"><label>Observed height · January 2024 UTC <select id="linkObs"></select></label><button id="linkUse">Map observation</button></div>
 <p id="linkSource"></p>
-<p>Discharge uses provisional USGS rating 35 (December 2026 snapshot). Estimates are neither live readings nor historical discharge measurements. Verify the channel and vertical datum before interpreting this map.</p>
+<p>The rating estimate uses provisional USGS rating 35 (December 2026 snapshot). Estimates are neither live readings nor historical discharge measurements. Verify the channel and vertical datum before interpreting this map.</p>
 </div></section>
 <div class="bar"><label>Print title <input id="remTitle" maxlength="45"></label><button id="remPNG">4K PNG ↓</button><button id="remTif">REM GeoTIFF (m) ↓</button></div>
 <p>Each DEM cell uses the fitted elevation at the nearest sampled river station. Connected cells reach a submerged centerline sample through low cells sharing edges inside the boundary. Areas are approximate and update even with the overlay hidden.</p>
@@ -98,7 +104,7 @@ header{flex-wrap:wrap}header button{background:transparent;color:white;border:1p
 <p id="help" role="status">Pan and zoom to explore. Select a blue stream segment to highlight it in orange.</p>
 <p>Boundaries and reaches are independent of the survey. Export before reloading. Terrain and station searches share the boundary extent with USGS. Map views are sent to tile and stream providers. Address searches go to OpenStreetMap Nominatim.</p></div></div></main>
 <main id="sensitivity" hidden>
-<small>REACH ANALYSIS &nbsp; / &nbsp; 1.0</small><h1>Bankfull sensitivity</h1>
+<small>REACH ANALYSIS &nbsp; / &nbsp; 1.1</small><h1>Bankfull sensitivity</h1>
 <p>Test a range of heights above the fitted centerline. Inspect a possible bench, compare regional geometry and check the gage record before applying a trial height.</p>
 <section id="sEmpty"><h2>Start with a terrain profile</h2><p id="sIntro">The Ipswich example uses a 1 m DEM with 25 m spacing and 120 m sections. Use the current boundary and selected reach, or go to the map to change them.</p><button id="sStart">Get terrain and run</button> <button id="sMap">Go to terrain</button></section>
 <div id="sWork" hidden>
@@ -326,6 +332,6 @@ $('reset').click();unitsChanged()
 <script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/proj4@2.12.1/dist/proj4.js"></script>
 <script src="ipswich.js"></script><script src="hydrology.js?v=10"></script><script src="bankfull.js?v=08"></script>
-<script src="rem.js?v=10"></script><script src="profiles.js?v=09"></script>
+<script src="rem.js?v=11"></script><script src="profiles.js?v=09"></script>
 <script src="terrain.js?v=06"></script>
 <script src="regional.js?v=07"></script><script src="sensitivity.js?v=08"></script><script src="map.js?v=07"></script></html>

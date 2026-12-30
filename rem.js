@@ -56,6 +56,21 @@ function remRating(base,zero,offset,rating){
  const stage=+((base+offset)/.3048-zero).toFixed(9)
  return {stage,q:interpolate(rating,stage)}
 }
+function ipswichLatest(data,now=Date.now()){
+ const out={stage:null,flow:null}
+ for(const {properties:p} of data.features){
+  if(p?.monitoring_location_id!=='USGS-01102000'||p.statistic_id!=='00011')continue
+  const key=p.parameter_code==='00065'&&p.unit_of_measure==='ft'?'stage':
+   p.parameter_code==='00060'&&p.unit_of_measure==='ft^3/s'?'flow':null
+  const time=Date.parse(p.time),value=Number(p.value)
+  if(!key||!Number.isFinite(time)||time>now+300000||time<=out[key]?.time)continue
+  if(!String(p.value??'').trim()||!Number.isFinite(value)||value<=-9999)continue
+  const status=[p.approval_status||'Status unknown',p.qualifier].filter(Boolean).join(' · ')
+  out[key]={time,value,status}
+ }
+ return out
+}
+function recentReading(r,now=Date.now()){return !!r&&now-r.time<=7200000}
 function initREM(){
  const canvas=$('remMap'),ctx=canvas.getContext('2d'),slider=$('remLevel')
  const palettes=[
@@ -73,7 +88,57 @@ function initREM(){
  const scale=()=>.3048*factor(),flowScale=()=>scale()**3
  const flowUnit=()=>unitName()==='ft'?'ft³/s':'m³/s'
  const fmt=x=>+x.toFixed(4)
+ const refresh=$('liveMap'),status=$('liveStatus'),report=$('liveReport')
+ let request,latest,mapped=false
+ const utc=t=>new Date(t).toISOString().slice(0,16).replace('T',' ')+' UTC'
+ function detach(reset=false){
+  request?.abort();request=null;refresh.disabled=false;mapped=false
+  status.textContent=''
+  if(reset)latest=null
+  renderLive()
+ }
+ function renderLive(){
+  report.replaceChildren()
+  if(!latest)return
+  for(const [name,r,mult,unit] of [['Gage height',latest.stage,scale(),unitName()],['USGS discharge',latest.flow,flowScale(),flowUnit()]]){
+   const row=document.createElement('p')
+   row.textContent=name+' · '+(r?fmt(r.value*mult)+' '+unit+' · '+utc(r.time)+' · '+r.status+(recentReading(r)?'':' · Over 2 hours old'):'Unavailable')
+   report.append(row)
+  }
+  const note=document.createElement('strong')
+  note.textContent=mapped?'Mapped USGS height'+(recentReading(latest.stage)?'':' · refresh needed'):'USGS readings are not applied to this map.'
+  report.append(note)
+ }
+ refresh.onclick=async()=>{
+  const controller=new AbortController()
+  request=controller;refresh.disabled=true
+  status.textContent='Checking USGS…'
+  const timeout=setTimeout(()=>controller.abort(),15000)
+  try{
+   const response=await fetch('https://api.waterdata.usgs.gov/ogcapi/v0/collections/latest-continuous/items?f=json&monitoring_location_id=USGS-01102000&limit=100',{signal:controller.signal,cache:'no-store'})
+   if(!response.ok)throw Error()
+   const data=ipswichLatest(await response.json())
+   if(request!==controller)return
+   latest=data;mapped=false
+   if(!recentReading(data.stage)){
+    status.textContent='Missing or delayed stage. Map unchanged.'
+    renderLive();return
+   }
+   level=(data.stage.value+readGageZero())*.3048-station.base
+   mapped=true;source=''
+   if($('remMode').value==='off')$('remMode').value='connected'
+   status.textContent='Updated '+utc(Date.now())
+   units()
+  }catch{
+   if(request===controller)status.textContent='USGS refresh failed. Map and any earlier readings unchanged. Try again.'
+  }finally{
+   clearTimeout(timeout)
+   if(request===controller){request=null;refresh.disabled=false}
+  }
+ }
+ setInterval(()=>{if(latest&&link.checked)renderLive()},60000)
  function sync(){
+  renderLive()
   if(!g)return
   const zero=readGageZero(),ok=station&&Number.isFinite(zero)
   link.disabled=!ok
@@ -83,7 +148,7 @@ function initREM(){
   $('linkControls').hidden=!link.checked
   if(!link.checked)return
   const {stage,q}=remRating(station.base,zero,level,rating)
-  $('linkResult').textContent='Stage '+fmt(stage*scale())+' '+unitName()+' · '+(q===null?'Outside rating — discharge unavailable':'Estimated flow '+fmt(q*flowScale())+' '+flowUnit())
+  $('linkResult').textContent='Stage '+fmt(stage*scale())+' '+unitName()+' · '+(q===null?'Outside rating — discharge unavailable':'Rating estimate '+fmt(q*flowScale())+' '+flowUnit())
   const flow=kind.value==='flow'
   $('linkUnit').textContent=flow?flowUnit():unitName()
   input.value=flow?(q===null?'':+((q*flowScale()).toPrecision(12))):+((stage*scale()).toPrecision(12))
@@ -102,6 +167,7 @@ function initREM(){
    $('linkError').textContent=flow?'Enter '+(.01*flowScale()).toPrecision(6)+' to '+fmt(4700*flowScale())+' '+flowUnit():'Enter '+fmt(2*scale())+' to '+fmt(10.7*scale())+' '+unitName()
    return
   }
+  detach()
   level=(h+readGageZero())*.3048-station.base
   source=observed?'Mapped observation · '+records[+obs.value][0].replace('T',' ')+' UTC':''
   units()
@@ -109,9 +175,9 @@ function initREM(){
  $('linkApply').onclick=()=>apply(false)
  $('linkUse').onclick=()=>apply(true)
  $('reviewZero').onclick=()=>$('toHydro').click()
- link.onchange=()=>{source='';sync()}
+ link.onchange=()=>{detach(true);source='';sync()}
  kind.onchange=sync
- window.addEventListener('zerochange',()=>{link.checked=false;source='';sync()})
+ window.addEventListener('zerochange',()=>{detach(true);link.checked=false;source='';sync()})
  function paint(){
   if(!g)return
   const colors=palettes[+$('remStyle').value].map(s=>s.match(/\w\w/g).map(x=>parseInt(x,16)))
@@ -155,6 +221,7 @@ function initREM(){
   slider.step='any';slider.value=level*factor();label();draw()
  }
  slider.oninput=()=>{
+  detach()
   source=''
   const step=unitName()==='ft'?.1:.05
   level=Math.round(+slider.value/step)*step/factor()
@@ -177,7 +244,7 @@ function initREM(){
   const c=out.getContext('2d'),s=Math.min(2980/(g.w*g.sx),2040/(g.h*g.sy)),w=g.w*g.sx*s,h=g.h*g.sy*s
   c.fillStyle='#080f18';c.fillRect(0,0,3840,2160)
   c.imageSmoothingQuality='high';c.drawImage(canvas,2290-w/2,1080-h/2,w,h)
-  c.fillStyle='#90e4cd';c.font='32px sans-serif';c.fillText('R I V E R   /   0 9',115,370)
+  c.fillStyle='#90e4cd';c.font='32px sans-serif';c.fillText('R I V E R   /   1 1',115,370)
   c.fillStyle='white';c.font='94px Georgia';c.fillText($('remTitle').value.trim()||'River reach',110,535,640)
   c.font='39px sans-serif';c.fillText('Relative elevation ('+unitName()+')',115,680)
   palettes[+$('remStyle').value].forEach((color,i)=>{
@@ -196,11 +263,15 @@ function initREM(){
   if(link.checked&&m.value!=='off'){
    c.fillText('USGS 01102000 · assumed zero '+fmt(readGageZero()*scale())+' '+unitName(),115,1890,640)
    c.fillText($('linkResult').textContent,115,1940,650)
+   if(mapped){
+    c.fillText('Stage · '+utc(latest.stage.time)+' · '+latest.stage.status,115,1990,650)
+    c.fillText(report.children[1].textContent,115,2040,650)
+   }
   }
   out.toBlob(b=>save(b,'river-relief-4k.png'))
  }
  return (dem,data)=>{
-  station=null;link.checked=false;source='';g=null;$('remPanel').hidden=true
+  detach(true);station=null;link.checked=false;source='';g=null;$('remPanel').hidden=true
   if(!dem)return
   station=remStation(data.long);d=dem;g=relativeGrid(d,data.long)
   canvas.width=g.w;canvas.height=g.h;canvas.style.aspectRatio=(g.w*g.sx)/(g.h*g.sy)
