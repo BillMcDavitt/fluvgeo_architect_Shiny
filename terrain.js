@@ -30,11 +30,11 @@ function shade(z,i,w,sx,sy){
  const gy=(near(i+w)-near(i-w))/(2*sy)
  return Math.max(0,(.707107+.5*(gx+gy))/Math.hypot(1,gx,gy))
 }
-function initTerrain(map){
+function initTerrain(map,notify=()=>{}){
  let ring,key,overlay,dem,serial=0,editing=false
  const status=t=>$('progress').textContent=t
  function reset(){
- serial++;dem=null;overlay?.remove();overlay=null
+ serial++;dem=null;notify(null);overlay?.remove();overlay=null
  $('detailsDEM').hidden=true;$('render').disabled=$('tif').disabled=true
  $('retrieve').disabled=!ring||editing
  status(!ring?'Draw a boundary to retrieve terrain.':editing?'Finish editing to retrieve terrain.':'Select Get terrain for the outlined area. Elevations in metres.')
@@ -98,7 +98,7 @@ function initTerrain(map){
  $('metadata').textContent=w+' × '+h+' cells · EPSG '+epsg+' · NoData −9999'
  $('detailsDEM').hidden=false;$('render').disabled=$('tif').disabled=false
  $('render').selectedIndex=0
- paint()
+ paint();notify(dem)
  status(count.toLocaleString()+' elevation cells clipped'+(holes?' · '+holes+' missing inside boundary':'')+' · USGS 3DEP')
  return
  }
