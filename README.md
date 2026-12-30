@@ -2,9 +2,21 @@
 
 [Open the workbench](https://billmcdavitt.github.io/fluvgeo_architect_Shiny/)
 
-## Version 0.2
+## Version 0.3 · Ipswich River terrain
 
-Start at Harpers Ferry or enter an address or decimal latitude, longitude. Switch between streets, imagery and USGS topo. At zoom 13 or closer, click a blue flowline or select it in the list. The orange reach stays selected as you pan. Choose None to remove it.
+The example polygon covers approximately 20 ha around [USGS 01102000](https://waterdata.usgs.gov/monitoring-location/USGS-01102000/) in Ipswich, Massachusetts. This is an illustrative boundary, not a delineated watershed. Draw or import a different boundary before retrieval if needed.
+
+1. Choose 1 m or ~10 m and select **Get terrain**. The browser reads a window of a public USGS 3DEP GeoTIFF via GeoTIFF.js and proj4js. The 1 m catalog uses the National Map products API and includes an Ipswich fallback from MA_CentralEastern_2021_B21. The coarser option uses the current 1/3 arc-second grid.
+2. Switch between shaded elevation, plain elevation, hillshade and hidden. The hillshade uses northwest lighting at 45 degrees. The map preview approximates reprojection using three corners. Keep the GeoTIFF for GIS analysis.
+3. **GeoTIFF ↓** exports original Float32 elevation values in metres, with the source horizontal EPSG code and grid. Cell centres outside the polygon and missing cells are −9999. Display settings do not change exported data. Verify vertical datum against source metadata before combining with surveys. Terrain does not measure submerged channel bathymetry or gage stage.
+
+Limits include one covering tile, 4 million cells, 4096 per dimension and a complexity cap for detailed polygons. For larger sites simplify or split the boundary or use ~10 m. Changing the boundary or resolution clears the result. Tile and site requests share the area extent with public providers.
+
+**Find USGS stream sites** adapts [HydroGeoFetch get_nwis](https://github.com/DOI-USGS/hydrogeofetch/blob/HEAD/R/get_hydro.R) bounding-box lookup to the USGS Water Data API and filters up to 100 returned stream sites by polygon. Sites may be historical. The optional R Shiny app calls hydrogeofetch::get_nwis directly with an exported polygon when the host has hydrogeofetch and sf installed. HydroGeoFetch does not provide the area DEM. The static site uses browser code.
+
+## Map and survey tools
+
+Start at Ipswich or enter an address or decimal latitude, longitude. Switch between streets, imagery and USGS topo. At zoom 13 or closer, click a blue flowline or select it in the list. The orange reach stays selected as you pan. Choose None to remove it.
 
 Draw a rectangle by dragging, or click polygon corners and close on the first vertex. Edit handles change the approximate area. Export before reloading. Import accepts a WGS84 GeoJSON polygon without holes and/or one LineString or MultiLineString, up to 2 MB. Drawing a new boundary replaces the old one. Reach selection exports the entire segment, without clipping to the boundary. The survey is independent of the map.
 
@@ -22,7 +34,7 @@ Provide a plain CSV with station,elevation or station,elevation,proposed as the 
 
 * [fluvgeo](https://github.com/FluvialGeomorph/fluvgeo/blob/main/R/xs_geometry.R) (CC0) inspired the positive-depth integration. The app clips straight segments at the waterline, includes isolated depressions, and integrates trapezoids. Its wetted width and area-weighted mean depth differ from station sampling. Water level is a user scenario, not an automatic bankfull determination.
 * [River Architect](https://github.com/RiverArchitect/riverarchitect/blob/HEAD/src/riverarchitect/volume_assessment.py) ([BSD terms](RiverArchitect-LICENSE.txt)) informed the proposed-minus-existing differences. The section is extruded over the entered length. This is a screening estimate, not the full triangulated DEM algorithm. Positive net means fill.
-* These are browser adaptations. No upstream packages run on Pages. HydroGeoFetch and PyFlwDir are future integrations. Validate against independent surveys and reference software before design use.
+* These are browser adaptations. No upstream packages run on Pages. PyFlwDir is a future integration. Validate against independent surveys and reference software before design use.
 
 ## Development
 
