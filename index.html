@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FluvGeo Architect · River workbench</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f3;color:#163c40;font:16px/1.5 system-ui}header{background:#10383d;color:white;padding:19px 5%;display:flex;align-items:center;gap:14px}header a{margin-left:auto;color:white}main{width:min(1120px,92%);margin:32px auto}h1{font:normal clamp(32px,5vw,50px) Georgia;margin:5px 0 10px}small,summary{font-weight:600}small{letter-spacing:2px;color:#146659}button,select,input{font:inherit;accent-color:#007968;max-width:100%}button,select{border:1px solid #a5bcb8;border-radius:7px;background:white;color:inherit;padding:9px 14px;cursor:pointer}button[aria-pressed=true],#save{background:#08665d;color:white;border-color:#08665d}nav,.bar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:20px 0}section,aside{background:white;border:1px solid #d6e0da;border-radius:14px;padding:22px;min-width:0}.layout{display:grid;grid-template-columns:270px 1fr;gap:16px}input[type=range]{width:100%}input[type=number]{width:104px;padding:6px}label{display:block;font-weight:600;margin:12px 0 6px}aside,p,details{font-size:15px}summary{cursor:pointer}#stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}#stats div{background:#edf6f3;padding:13px;border-radius:8px}strong{display:block;font-size:24px;font-variant-numeric:tabular-nums}#warn,#err{color:#94370f}a{color:#096559}svg{display:block;width:100%}details{margin:18px 0}h2{margin:0;font-size:20px}#save{margin-left:auto}hr{border:0;border-top:1px solid #dae5e0;margin:22px 0}@media(max-width:760px){.layout{grid-template-columns:1fr}section,aside{padding:14px}strong{font-size:19px}header{font-size:14px}}
+</style>
+<header><b>≋ &nbsp; FluvGeo Architect</b><a href="https://github.com/BillMcDavitt/fluvgeo_architect_Shiny">GitHub ↗</a></header>
+<main><small>RIVER GEOMORPHOLOGY &nbsp; / &nbsp; FIELD TOOLS</small>
+<h1>Cross-section workbench</h1>
+Explore a survey at different water levels or compare a proposed channel with the existing bed.
+<nav><button id="xs" aria-pressed="true">Channel geometry</button><button id="vol" aria-pressed="false">Cut &amp; fill</button></nav>
+<div class="layout"><aside><h2>Survey data</h2>
+<label for="unit">Input units</label><select id="unit"><option value="ft">Feet</option><option value="m">Metres</option></select>
+<p>Applies to every column. Changing units reinterprets the numbers.</p>
+<label for="file">Open CSV</label><input type="file" id="file" accept=".csv">
+<p>Use increasing stations and a common vertical datum. Add a proposed bed for cut &amp; fill.</p>
+<a id="sample" download="section.csv">Example CSV ↓</a>
+<p id="err" role="alert"></p><button id="reset">Restore example</button><hr>
+<div id="water"><label for="stage">Water elevation</label><input id="stage" type="number" step="any"> <span class="u"></span><input aria-label="Adjust water elevation" type="range" id="slider" step="any"><p>Try a candidate bankfull elevation. Confirm it with field evidence.</p></div>
+<div id="reach" hidden><label for="length">Reach length</label><input type="number" min="0" step="any" id="length" value="100"> <span class="u"></span><p>Assumes this same cross section throughout the reach.</p></div>
+</aside><section><div class="bar"><h2 id="survey"></h2><button id="save">Export results ↓</button></div>
+<div id="legend"></div><svg id="chart" role="img" viewBox="0 0 700 310" aria-label="Bed profile by station"></svg>
+<p id="warn" role="status"></p><div id="stats" aria-live="polite"></div>
+<details><summary>How the numbers are calculated</summary>
+<p>Geometry integrates positive depth along straight lines between stations, following <a href="https://github.com/FluvialGeomorph/fluvgeo/blob/main/R/xs_geometry.R">fluvgeo</a>. Width sums submerged horizontal spans, including separate pools. Mean depth is area divided by width. These differ from fluvgeo’s sample-count width and point-average depth.</p>
+<p>Cut and fill adapt <a href="https://github.com/RiverArchitect/riverarchitect/blob/HEAD/src/riverarchitect/volume_assessment.py">River Architect</a> elevation differencing to a single section. Positive proposed minus existing elevation is fill. Integrate each sign separately and multiply by length. This approximation does not model a 3D surface. <a href="RiverArchitect-LICENSE.txt">BSD notice</a></p></details></section></div>
+<p>Exploratory estimates only. Files stay in this browser. Reloading clears your work.</p></main>
+<script>
+const example='station,elevation,proposed\n0,108,108\n6,106,106\n12,105.7,105\n16,105,103\n20,102,102\n24,100.6,101\n28,100,101\n32,100.4,101\n38,102,102\n42,105,104\n48,105.5,105.5\n55,107,107'
+function parse(text){
+ const [head,...body]=text.trim().split(/\r?\n/),h=head.toLowerCase().replace(/\s/g,'')
+ if(!['station,elevation','station,elevation,proposed'].includes(h)||body.length<2||body.length>10000)throw Error('Use the example header and 2–10,000 rows.')
+ let last=-Infinity
+ return body.map((line,i)=>{
+ const v=line.split(',').map(x=>x.trim()?Number(x):NaN)
+ if(v.length!==h.split(',').length||!v.every(Number.isFinite)||v[0]<=last)throw Error('Check numeric fields and station order on line '+(i+2))
+ last=v[0];return v})
+}
+// Integrate the positive part of a piecewise linear difference.
+function integrate(rows,diff){
+ let area=0,width=0
+ for(let i=1;i<rows.length;i++){
+ let a=diff(rows[i-1]),b=diff(rows[i]),dx=rows[i][0]-rows[i-1][0]
+ if(Math.max(a,b)<=0)continue
+ if(Math.min(a,b)<0)dx*=Math.max(a,b)/Math.abs(a-b)
+ width+=dx;area+=dx*(Math.max(a,0)+Math.max(b,0))/2
+ }
+ return {area,width}
+}
+function work(rows,L){
+ const change=([x,z,p])=>p-z
+ const fill=integrate(rows,change).area,cut=integrate(rows,r=>-change(r)).area
+ return [cut*L,fill*L,(fill-cut)*L,L]
+}
+const $=id=>document.getElementById(id)
+let rows,earth=false,lo,hi,csv
+function loadData(text,name){
+ const data=parse(text),z=data.map(r=>r[1])
+ lo=Math.min(...z);hi=Math.max(...z)
+ if(lo===hi)hi=lo+1
+ rows=data;$('survey').textContent=name
+ $('slider').min=lo;$('slider').max=hi;$('stage').value=+(lo+(hi-lo)*.55).toFixed(6)
+ $('err').textContent='';mode(false)
+}
+function mode(v){
+ earth=v;$('xs').setAttribute('aria-pressed',!v);$('vol').setAttribute('aria-pressed',v)
+ $('water').hidden=v;$('reach').hidden=!v;draw()
+}
+function draw(){
+ const u=$('unit').value,h=+$('stage').value,L=+$('length').value
+ document.querySelectorAll('.u').forEach(e=>e.textContent=u)
+ $('slider').value=h
+ let error=earth?(rows[0].length<3?'Add a proposed column to the CSV or restore the example.':L<=0?'Enter a positive length.':''):(!$('stage').value||h<lo||h>hi?'Enter an elevation between '+lo+' and '+hi+'.':'')
+ $('warn').textContent=error;$('save').disabled=!!error
+ for(let id of ['stats','chart','legend'])$(id).innerHTML=''
+ if(error)return
+ const {area,width}=integrate(rows,r=>h-r[1])
+ let values=earth?work(rows,L):[width,area,width?area/width:0,h-lo]
+ let labels=earth?['Excavation','Fill','Net fill','Reach length']:['Wetted width','Flow area','Mean depth','Maximum depth']
+ let units=earth?[u+'³',u+'³',u+'³',u]:[u,u+'²',u,u]
+ $('stats').innerHTML=values.map((n,i)=>'<div>'+labels[i]+'<strong>'+n.toFixed(2)+' '+units[i]+'</strong></div>').join('')
+ csv='metric,value,unit\n'+values.map((v,i)=>[labels[i],v,units[i]].join(',')).join('\n')+(earth?'':'\nWater elevation,'+h+','+u)
+ if(!earth&&h>Math.min(rows[0][1],rows.at(-1)[1]))$('warn').textContent='Water extends past the survey. Results cover only the measured portion.'
+ $('legend').textContent=earth?'Brown solid · Existing     /     Teal dashed · Proposed':'Brown solid · Bed     /     Blue · Water'
+ let x0=rows[0][0],x1=rows.at(-1)[0],z=earth?rows.map(r=>r[2]):[],a=Math.min(lo,...z),b=Math.max(hi,...z)
+ const X=x=>76+595*(x-x0)/(x1-x0),Y=y=>250-205*(y-a)/(b-a)
+ const points=i=>rows.map(r=>X(r[0])+','+Y(r[i])).join(' ')
+ let svg='<g font-size="15" fill="#405c61"><text x="10" y="19">Elevation ('+u+')</text><text x="320" y="305">Station ('+u+')</text>'
+ for(let i=0;i<=4;i++){
+ let y=a+(b-a)*i/4,x=x0+(x1-x0)*i/4
+ svg+='<path stroke="#dfe7e4" d="M76 '+Y(y)+'H671"/><text text-anchor="end" x="70" y="'+(Y(y)+5)+'">'+y.toFixed(1)+'</text><text text-anchor="middle" x="'+X(x)+'" y="275">'+x.toFixed(1)+'</text>'
+ }
+ svg+='</g><polygon fill="#f3ebde" points="76,250 '+points(1)+' 671,250"/>'
+ if(!earth)svg+='<clipPath id="wet"><polygon points="76,25 '+points(1)+' 671,25"/></clipPath><rect clip-path="url(#wet)" x="76" y="'+Y(h)+'" width="595" height="'+(250-Y(h))+'" fill="#98d7ef" stroke="#146991" stroke-width="3"/>'
+ $('chart').innerHTML=svg+'<polyline points="'+points(1)+'" fill="none" stroke="#895630" stroke-width="3"/>'+(earth?'<polyline points="'+points(2)+'" stroke="#007468" stroke-dasharray="7 4" stroke-width="3" fill="none"/>':'')
+}
+$('xs').onclick=()=>mode(false);$('vol').onclick=()=>mode(true)
+$('slider').oninput=e=>{$('stage').value=+Number(e.target.value).toFixed(6);draw()}
+for(let id of ['stage','unit','length'])$(id).oninput=draw
+$('file').onchange=async e=>{let f=e.target.files[0];if(!f)return
+try{if(f.size>2000000)throw Error('Limit files to 2 MB.');loadData(await f.text(),f.name)}
+catch(ex){$('err').textContent=ex.message+' Previous survey retained.'}e.target.value=''}
+$('sample').href='data:text/csv;charset=utf-8,'+encodeURIComponent(example)
+$('save').onclick=()=>{let link=document.createElement('a');link.download=earth?'earthwork.csv':'geometry.csv';link.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);link.click()}
+$('reset').onclick=()=>{$('unit').value='ft';$('length').value=100;loadData(example,'Sample reach · XS 01')}
+$('reset').click()
+</script></html>
