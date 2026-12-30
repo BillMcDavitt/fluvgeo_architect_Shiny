@@ -10,3 +10,15 @@ assert.throws(()=>parse('station,elevation\n1,2\n2,'))
 console.log('Five checks passed')
 for(const [range,step] of [[8,.1],[10,.1],[11,.5],[50,.5],[51,1],[.2,.01]])assert.equal(scaleFor(0,range).step,step)
 console.log("Six slider checks passed")
+const {inside,shade,encodeDEM}=new Function(require('fs').readFileSync('terrain.js','utf8')+';return {inside,shade,encodeDEM}')()
+const triangle=[[0,0],[4,0],[0,4],[0,0]]
+assert(inside(1,1,triangle))
+assert(!inside(3,3,triangle))
+assert.equal(shade(Array(9).fill(1),4,3,1,1),.707107)
+for(const epsg of [26919,4269]){
+ const v=new DataView(encodeDEM({w:2,h:1,left:100,top:200,dx:1,dy:1,epsg,z:[1.25,-9999]}))
+ assert.equal(v.getUint16(336+15*2,true),epsg)
+ assert.equal(v.getFloat32(512,true),1.25)
+ assert.equal(v.getFloat32(516,true),-9999)
+}
+console.log('Polygon, hillshade and GeoTIFF checks passed')
