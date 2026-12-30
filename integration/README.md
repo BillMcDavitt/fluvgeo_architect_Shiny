@@ -2,6 +2,18 @@
 
 This branch adds a local Docker Compose service. The public Version 1.4 site remains on main. No commercial services, keys, uploads or external hosting are configured.
 
+## Version 1.8 | Restoration screening and cut-and-fill
+
+Choose a station and apply its reach settings, then open the restoration screen below the reach map. The 20-reach comparison always uses the same baseline of 0.5 m rise, 20 m nominal width and 0.5 m maximum cut. It ranks the area of formerly isolated low cells that become connected. A zero can mean no eligible site, no feasible straight path, or insufficient excavation.
+
+**Automatic opening.** Select the largest isolated patch that could connect at twice the rise to the original connected component. Find its shortest straight line to that component. Skip paths longer than 200 m or crossing missing terrain. Buffer the raster line by half the requested width. Within this strip, lower ground only where above 5 cm below the trial surface, by no more than the cut limit. The grid discretizes width. This is a heuristic, not an optimization.
+
+**Manual grading.** Drag a rectangle on the original reach map, then assign it as cut or fill. Assign a second non-overlapping rectangle for combined grading. A manual cut lowers eligible cells uniformly. Fill raises them uniformly. The channel seed cells and missing terrain are excluded. Selecting a new reach trial clears edits. Verify footprints in the change GeoTIFF because the preview is downsampled.
+
+**Comparison.** River Architect surface_volume integrates the signed modified-minus-existing elevation difference against zero on a triangulated surface. Fill minus excavation is positive for net import. There is no detection threshold, bulking, side-slope treatment or cost estimate. Triangles touching NoData are excluded. The GeoTIFF is in metres, NAD83 UTM 19N, NoData -9999. Negative values mean cut. Connectivity is recomputed from the changed terrain with the original trial surface and seeds. Gross gain includes newly lowered cells. Reconnected area excludes cells originally above the water level. Net change subtracts losses.
+
+**Resolution sensitivity.** At Reach 4, the 1 m default trial reconnects 23.29 ha but the 10 m trial reconnects 0.50 ha. These independent searches can select different paths. No 1 m bankfull transect in that reach passes the margin test at the default rise. Verify drainage structures, elevation, substrate, ownership, permitting and field hydraulics before considering any site. The model cannot identify artificial barriers or establish restoration feasibility.
+
 ## Version 1.7 | Reach bankfull scenarios and floodplain connectivity
 
 Choose a station and a trial rise above the center cell. Apply to selected reach updates that reach and the selected section. The comparison table and 20 reaches CSV retain the last applied rise and section mode for each reach until the session ends. Changing reaches does not restore the input controls. Check the values before applying. Each reach starts at 0.5 m and adaptive sampling. The individual reach CSV includes all its transects and margin flags.
@@ -59,7 +71,7 @@ Docker builds run a flat surface test, positive area and volume checks, cross-en
 To repeat the test on the full 1 m raster, place the original expanded_1m.tif in the repository root and build the normal service first. Run the following from that root in a POSIX shell. The large raster stays outside the container image used by this command.
 
 ```sh
-docker compose run --rm -v "$PWD/expanded_1m.tif:/data/full.tif:ro" -e IPSWICH_DATA=/tmp/full ipswich sh -ec 'python3 terrain.py /data/full.tif ipswich-corridor.geojson /tmp/full && Rscript check.R && Rscript server-test.R'
+docker compose run --rm -v "$PWD/expanded_1m.tif:/data/full.tif:ro" -e IPSWICH_DATA=/tmp/full ipswich sh -ec 'python3 terrain.py /data/full.tif ipswich-corridor.geojson /tmp/full && Rscript check.R && python3 restoration.py /tmp/full && Rscript server-test.R'
 ```
 
 The branch CI uses a standard public Linux runner and publishes no image. The service is intended for a trusted local user. A shared online deployment would require a separate decision about hosting and resource limits.

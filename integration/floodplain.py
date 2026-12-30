@@ -31,7 +31,8 @@ def prepare_reaches(z,profile,line,dest,summary):
     for i,sl in enumerate(find_objects(labels),1):
         own=labels[sl]==i
         np.savez(dest/f"reach{i}.npz",z=np.where(own,rel[sl],np.nan),
-                 target=own & (river[sl]>0),step=step)
+                 target=own & (river[sl]>0),step=step,
+                 west=t.c+sl[1].start*step,north=t.f-sl[0].start*step)
     assert labels.max()==20 and np.count_nonzero(labels)==np.isfinite(z).sum()
 
 def classify(z,target,h):
