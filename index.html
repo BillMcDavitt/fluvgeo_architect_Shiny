@@ -4,8 +4,27 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6f3;color:#163c40;font:16px/1.5 system-ui}header{background:#10383d;color:white;padding:19px 5%;display:flex;align-items:center;gap:14px}header a{margin-left:auto;color:white}main{width:min(1120px,92%);margin:32px auto}h1{font:normal clamp(32px,5vw,50px) Georgia;margin:5px 0 10px}small,summary{font-weight:600}small{letter-spacing:2px;color:#146659}button,select,input{font:inherit;accent-color:#007968;max-width:100%}button,select{border:1px solid #a5bcb8;border-radius:7px;background:white;color:inherit;padding:9px 14px;cursor:pointer}button[aria-pressed=true],#save{background:#08665d;color:white;border-color:#08665d}nav,.bar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:20px 0}section,aside{background:white;border:1px solid #d6e0da;border-radius:14px;padding:22px;min-width:0}.layout{display:grid;grid-template-columns:270px 1fr;gap:16px}input[type=range]{width:100%}input[type=number]{width:104px;padding:6px}label{display:block;font-weight:600;margin:12px 0 6px}aside,p,details{font-size:15px}summary{cursor:pointer}#stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}#stats div{background:#edf6f3;padding:13px;border-radius:8px}strong{display:block;font-size:24px;font-variant-numeric:tabular-nums}#warn,#err{color:#94370f}a{color:#096559}svg{display:block;width:100%}details{margin:18px 0}h2{margin:0;font-size:20px}#save{margin-left:auto}hr{border:0;border-top:1px solid #dae5e0;margin:22px 0}@media(max-width:760px){.layout{grid-template-columns:1fr}section,aside{padding:14px}strong{font-size:19px}header{font-size:14px}}
 </style>
-<header><b>≋ &nbsp; FluvGeo Architect</b><a href="https://github.com/BillMcDavitt/fluvgeo_architect_Shiny">GitHub ↗</a></header>
-<main><small>RIVER GEOMORPHOLOGY &nbsp; / &nbsp; FIELD TOOLS</small>
+<header><b>≋ &nbsp; FluvGeo Architect</b><button id="maps" aria-pressed="true">Study area</button><button id="sectionsBtn" aria-pressed="false">Cross sections</button><a href="https://github.com/BillMcDavitt/fluvgeo_architect_Shiny">GitHub ↗</a></header>
+<style>
+header{flex-wrap:wrap}header button{background:transparent;color:white;border:1px solid #749493;padding:7px 13px}header button[aria-pressed=true]{background:#dbf2e7;color:#123f40}#atlas{height:clamp(440px,66vh,820px);isolation:isolate;background:#dde8e6;border-radius:12px}#tools{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}#tools button{font-size:14px;padding:8px}#where{width:100%;padding:10px;border-radius:6px;border:1px solid #799996}#mapview .layout{grid-template-columns:306px 1fr}#mapview aside{padding:18px}#mapview select{width:100%}#mapview hr{margin:14px 0}#readout{font-size:14px}button:disabled{opacity:.52;cursor:default}#mapview p{margin:9px 0}#notice{color:#8b3805}#atlas .leaflet-control-attribution{max-width:75vw}#selected{overflow-wrap:anywhere}#mapview h1{margin-bottom:22px}@media(max-width:800px){#mapview .layout{grid-template-columns:1fr}header a{display:none}header b{width:100%}#mapview aside{padding:15px}#atlas{height:55vh}}
+</style>
+<main id="mapview"><small>FLUVIAL GEOMORPHOLOGY &nbsp; / &nbsp; 0.2</small><h1>Study area</h1>
+<div class="layout"><aside>
+<form id="search"><label for="where">Address or latitude, longitude</label><input id="where" placeholder="39.47, -77.74" required maxlength="220"><div id="tools"><button id="find">Find location</button><button type="button" id="home">Example reach</button></div></form>
+<label for="base">Basemap</label><select id="base"><option>Street map</option><option>Aerial imagery</option><option>USGS topographic</option></select>
+<hr><h2>Study boundary</h2>
+<p>Draw on the map or import a GeoJSON polygon.</p>
+<div class="bar" style="margin:10px 0"><button id="polygon">Polygon</button><button id="box">Rectangle</button><button id="edit" disabled>Edit</button><button id="clear" disabled>Clear</button></div>
+<div id="readout" role="status">No boundary yet</div>
+<label for="geo">Import GeoJSON</label><input id="geo" type="file" accept=".geojson,.json">
+<hr><label><input type="checkbox" id="streams" checked> USGS stream network</label>
+<p id="flow" role="status"></p><label for="choices">Selected reach</label><select id="choices"><option>None</option></select>
+<p id="selected"></p>
+<button id="exportGeo" disabled>Export GeoJSON ↓</button>
+</aside><div><div id="atlas" aria-label="Interactive study map"></div><p id="notice" role="alert"></p>
+<p id="help" role="status">Pan and zoom to explore. Select a blue stream segment to highlight it in orange.</p>
+<p>Boundaries and reaches are independent of the survey. Export before reloading. Map views are sent to tile and stream providers. Address searches go to OpenStreetMap Nominatim.</p></div></div></main>
+<main id="sections" hidden><small>RIVER GEOMORPHOLOGY &nbsp; / &nbsp; FIELD TOOLS</small>
 <h1>Cross-section workbench</h1>
 Explore a survey at different water levels or compare a proposed channel with the existing bed.
 <nav><button id="xs" aria-pressed="true">Channel geometry</button><button id="vol" aria-pressed="false">Cut &amp; fill</button></nav>
@@ -16,7 +35,7 @@ Explore a survey at different water levels or compare a proposed channel with th
 <p>Use increasing stations and a common vertical datum. Add a proposed bed for cut &amp; fill.</p>
 <a id="sample" download="section.csv">Example CSV ↓</a>
 <p id="err" role="alert"></p><button id="reset">Restore example</button><hr>
-<div id="water"><label for="stage">Water elevation</label><input id="stage" type="number" step="any"> <span class="u"></span><input aria-label="Adjust water elevation" type="range" id="slider" step="any"><p>Try a candidate bankfull elevation. Confirm it with field evidence.</p></div>
+<div id="water"><label for="stage">Water elevation</label><input id="stage" type="number" step="any"> <span class="u"></span><input aria-label="Adjust water elevation" type="range" id="slider" step="any"><span id="interval"></span><p>Try a candidate bankfull elevation. Confirm it with field evidence.</p></div>
 <div id="reach" hidden><label for="length">Reach length</label><input type="number" min="0" step="any" id="length" value="100"> <span class="u"></span><p>Assumes this same cross section throughout the reach.</p></div>
 </aside><section><div class="bar"><h2 id="survey"></h2><button id="save">Export results ↓</button></div>
 <div id="legend"></div><svg id="chart" role="img" viewBox="0 0 700 310" aria-label="Bed profile by station"></svg>
@@ -52,6 +71,13 @@ function work(rows,L){
  const fill=integrate(rows,change).area,cut=integrate(rows,r=>-change(r)).area
  return [cut*L,fill*L,(fill-cut)*L,L]
 }
+function scaleFor(low,high){
+ const span=high-low
+ let step=span>50?1:span>10?.5:.1
+ while(span<step*5 && step>1e-8)step/=10
+ const digits=Math.max(0,Math.ceil(-Math.log10(step)-1e-9))
+ return {step,digits,min:(Math.ceil(low/step-1e-9)*step).toFixed(digits),max:(Math.floor(high/step+1e-9)*step).toFixed(digits)}
+}
 const $=id=>document.getElementById(id)
 let rows,earth=false,lo,hi,csv
 function loadData(text,name){
@@ -59,7 +85,9 @@ function loadData(text,name){
  lo=Math.min(...z);hi=Math.max(...z)
  if(lo===hi)hi=lo+1
  rows=data;$('survey').textContent=name
- $('slider').min=lo;$('slider').max=hi;$('stage').value=+(lo+(hi-lo)*.55).toFixed(6)
+ const {step,digits,min,max}=scaleFor(lo,hi)
+ for(let id of ['stage','slider'])Object.assign($(id),{min,max,step})
+ $('stage').value=(Math.round((lo+(hi-lo)*.55)/step)*step).toFixed(digits)
  $('err').textContent='';mode(false)
 }
 function mode(v){
@@ -69,6 +97,7 @@ function mode(v){
 function draw(){
  const u=$('unit').value,h=+$('stage').value,L=+$('length').value
  document.querySelectorAll('.u').forEach(e=>e.textContent=u)
+ $('interval').textContent='Step size · '+$('slider').step+' '+u
  $('slider').value=h
  let error=earth?(rows[0].length<3?'Add a proposed column to the CSV or restore the example.':L<=0?'Enter a positive length.':''):(!$('stage').value||h<lo||h>hi?'Enter an elevation between '+lo+' and '+hi+'.':'')
  $('warn').textContent=error;$('save').disabled=!!error
@@ -95,7 +124,7 @@ function draw(){
  $('chart').innerHTML=svg+'<polyline points="'+points(1)+'" fill="none" stroke="#895630" stroke-width="3"/>'+(earth?'<polyline points="'+points(2)+'" stroke="#007468" stroke-dasharray="7 4" stroke-width="3" fill="none"/>':'')
 }
 $('xs').onclick=()=>mode(false);$('vol').onclick=()=>mode(true)
-$('slider').oninput=e=>{$('stage').value=+Number(e.target.value).toFixed(6);draw()}
+$('slider').oninput=e=>{$('stage').value=Number(e.target.value).toFixed(scaleFor(lo,hi).digits);draw()}
 for(let id of ['stage','unit','length'])$(id).oninput=draw
 $('file').onchange=async e=>{let f=e.target.files[0];if(!f)return
 try{if(f.size>2000000)throw Error('Limit files to 2 MB.');loadData(await f.text(),f.name)}
@@ -104,4 +133,8 @@ $('sample').href='data:text/csv;charset=utf-8,'+encodeURIComponent(example)
 $('save').onclick=()=>{let link=document.createElement('a');link.download=earth?'earthwork.csv':'geometry.csv';link.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);link.click()}
 $('reset').onclick=()=>{$('unit').value='ft';$('length').value=100;loadData(example,'Sample reach · XS 01')}
 $('reset').click()
-</script></html>
+</script><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+<script src="map.js"></script></html>
