@@ -22,3 +22,17 @@ for(const epsg of [26919,4269]){
  assert.equal(v.getFloat32(516,true),-9999)
 }
 console.log('Polygon, hillshade and GeoTIFF checks passed')
+const extract=new Function(require('fs').readFileSync('profiles.js','utf8')+';return extractProfiles')()
+const grid={w:100,h:50,dx:1,dy:1,left:0,top:50,epsg:26919,tr:{forward:p=>p,inverse:p=>p},z:Float32Array.from({length:5000},(_,i)=>i)}
+const reach={type:'LineString',coordinates:[[-10,25],[110,25]]}
+const out=extract(grid,reach,20,20)
+assert.equal(out.long.length,100)
+assert.equal(out.sections.length,5)
+assert.deepEqual(out.sections[1].samples[0].ll,[20,15])
+assert.equal(out.sections[1].samples[10].z,2520)
+assert.equal(extract(grid,reach,20,20,true).long[0].ll[0],99)
+assert.equal(extract(grid,reach,20,80).sections[0].samples[0].z,null)
+assert.throws(()=>extract(grid,reach,0,20))
+grid.z[2520]=-9999
+assert.equal(extract(grid,reach,10,20).long[0].ll[0],21)
+console.log('Profile sampling, perpendicular orientation, reversal and NoData checks passed')
