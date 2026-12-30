@@ -163,3 +163,18 @@ for(const h of jan13)floodGrid(basin13,h).wet.forEach((v,i)=>{if(v===2)direct13[
 direct13[3]=-9999
 assert.deepEqual(check13,direct13)
 console.log('Depth, duration, barriers, repeated floods and full January series passed')
+
+const {januaryLookup,januaryRaster,connectionClasses}=new Function('ND',require('fs').readFileSync('rem.js','utf8')+';return {januaryLookup,januaryRaster,connectionClasses}')(-9999)
+const series14=[5,3,5,5,4,3].map(v=>['',v])
+const lookup14=januaryLookup(series14)
+assert.deepEqual(lookup14[3],{frequency:50,activation:5,spells:2})
+assert.deepEqual(lookup14[6],{frequency:100,activation:3,spells:1})
+assert.deepEqual([...januaryRaster(new Float32Array([-9999,0,.75,1.5]),lookup14,'frequency')],[-9999,0,50,100])
+assert.deepEqual([...connectionClasses(basin13,floodGrid(basin13,1.5).wet)],[2,0,1,-9999,2,0,1,1])
+const jan14=januaryLookup(stage)
+for(const h of new Set(stage.map(r=>r[1]))){
+ const count=stage.filter(r=>r[1]>=h).length
+ assert.equal(jan14[count].activation,h)
+ assert.equal(jan14[count].frequency,100*count/stage.length)
+}
+console.log('Connectivity, repeated levels, separate wet periods and January frequencies passed')

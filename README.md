@@ -2,6 +2,17 @@
 
 [Open the workbench](https://billmcdavitt.github.io/fluvgeo_architect_Shiny/)
 
+## Version 1.4 · Floodplain connectivity and frequency
+
+Ipswich River near USGS 01102000 · January 2024 UTC
+
+Use Study area → Get terrain, review the assumed zero and enable Link slider. Choose a January 2024 map and select a cell for details. Playback animates connectivity. Monthly maps use all 2,976 quarter-hour observations regardless of playback speed.
+
+* Connectivity classes are 0 above level, 1 isolated low ground, 2 connected. A path must share cell edges with other low cells and reach a submerged centerline sample within the clipped DEM. Isolated areas might connect outside this boundary or through unmapped culverts.
+* Activation is the lowest January gage height at which a cell connects, in feet for GeoTIFFs. The threshold lies at or below this observed height. Continuous connection at the lowest reading (3.93 ft) leaves the lower bound unknown.
+* Frequency is the percentage of January readings connected. A wet period starts at a dry-to-wet transition or a wet first observation. A single dry sample separates periods. These measures do not establish return periods or independent floods.
+* Monthly rasters use 0 for never connected and all rasters use −9999 for missing terrain. The river channel is included. The model applies a uniform offset to a fitted surface and assumes a gage zero of 19.83 ft NAVD88 by default. Check against field conditions.
+
 ## Version 1.3 · January 2024 depth and duration
 
 Choose **Study area → Get terrain**, review the assumed zero and enable **Link slider**. Choose **View flood hydrograph** and use **January 2024 map** above the map. Select a cell to inspect its value. Scrubbing or playing a monthly summary switches to depth at the current observation.
