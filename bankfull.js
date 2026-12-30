@@ -47,6 +47,7 @@ function initBank(select,download){
  const fmt=(v,p=1)=>Number.isFinite(v)?(v*factor()**p).toFixed(2):'—'
  function render(){
  if(!results)return
+ window.dispatchEvent(new CustomEvent('sensitivitydata',{detail:{data:results,index,offset,apply:(i,h)=>{select(i);setHeight(h)}}}))
  const u=unitName(),f=factor(),r=all[index],relative=$('relative').checked
  $('bfHeight').value=+Number(offset*f).toFixed(2)
  Object.assign($('bfSlider'),{min:u==="ft"?.1:.05,max:Math.ceil(Math.max(5,offset)*f),step:u==='ft'?.1:.05,value:offset*f})

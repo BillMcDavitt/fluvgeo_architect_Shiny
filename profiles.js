@@ -102,6 +102,7 @@ function initProfiles(map){
  window.addEventListener('displayunits',labels)
  const message=s=>$('profileStatus').textContent=s
  function clear(){
+ window.dispatchEvent(new CustomEvent('sensitivitydata',{detail:null}))
  window.dispatchEvent(new CustomEvent('scenariochange',{detail:null}));results=null;layer.clearLayers();lines=[];$('plots').hidden=true
  $('generate').disabled=!dem||!reach
  message(!dem?'Choose Get terrain above to start.':!reach?'Select a blue reach on the map or draw a centerline.':'Ready to sample the selected line. Distances follow line order.')

@@ -2,6 +2,18 @@
 
 [Open the workbench](https://billmcdavitt.github.io/fluvgeo_architect_Shiny/)
 
+## Version 0.8 · Bankfull sensitivity
+
+Open **Sensitivity → Get terrain and run** for the Ipswich example. For other sites, generate profiles in Study area first. The default run tests 39 heights from 0.10 through 2.00 m in 0.05 m steps above the fitted DEM trend. Choose 5–201 heights with a positive step. The final height is the last full step inside the range. Reduce the number of samples for very large reaches.
+
+* Choose a section and plot. The solid curve shows one section and the dashed curve shows the median of available sections at each height. The denominator can change. Review width, flow area, hydraulic depth (area divided by width), width/depth, widening rate, entrenchment and regional difference. Inspect with a click or the slider. **Apply to bankfull scenario** sets the reach-wide offset and opens the selected profile.
+* Widening is a centered difference in connected width divided by the change in trial height. Only positive interior local maxima with valid neighboring rates are marked. The strongest peak is a screening clue. A flag marks newly connected terrain below the previous trial waterline. Abrupt changes can reflect a side depression, geometry noise or a floodplain bench. Check the profile and repeat with finer heights.
+* Near Ipswich the regional measure averages absolute percentage departures in width, hydraulic depth and area using the selected Massachusetts or Northeast equations at 125 mi². These are related quantities. The smallest discrepancy is not a calibrated probability. Values at a range boundary deserve additional review.
+* At the nearest section within 100 m of USGS 01102000, use **Review gage zero** to enable the exploratory rating check. Stage and discharge stay blank without an assumption. Annual peak counts compare against the 95 recorded peaks. Read the datum, regional and regulation limitations below.
+* The section CSV includes every trial, status and candidate flags. The reach summary reports medians and counts per metric plus available gage estimates. Heights are above trend, elevations are absolute and units follow the display selector. Missing cells remain blank.
+
+At XS 12 the default Massachusetts comparison gave a closest match at 0.70 m and strongest widening at 1.65 m. At 0.01 m steps the widening occurred near 1.68 m. The DEM shows a newly connected low area. These heights require field interpretation.
+
 ## Version 0.7 · Regional hydraulic geometry
 
 Choose **Regional curves** to view regional estimates immediately. To compare the Ipswich terrain scenario, first select **Get terrain** in the default study area. **Compare regional curves** links from the bankfull panel. The input is the [USGS 01102000 upstream area](https://waterdata.usgs.gov/monitoring-location/USGS-01102000/) of 125 mi², independent of the terrain polygon. Exploring another basin area pauses station-specific comparisons. Use **Use Ipswich area** to restore them.
