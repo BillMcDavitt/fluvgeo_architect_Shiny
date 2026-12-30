@@ -1,11 +1,16 @@
 # Use the complete package when installed, otherwise load the pinned, unmodified function.
 if (requireNamespace("fluvgeo", quietly=TRUE)) {
   metrics_at <- fluvgeo::xs_metrics
+  stress_at <- fluvgeo::shear_stress
+  power_at <- fluvgeo::stream_power
 } else {
   library(assertthat)
   source(Sys.getenv("FLUVGEO_XS","/opt/fluvgeo/R/xs_geometry.R"))
   source(file.path(dirname(Sys.getenv("FLUVGEO_XS","/opt/fluvgeo/R/xs_geometry.R")),"xs_metrics.R"))
   metrics_at <- xs_metrics
+  for (f in c("gte.R","shear_stress.R","stream_power.R")) source(file.path(dirname(Sys.getenv("FLUVGEO_XS","/opt/fluvgeo/R/xs_geometry.R")),f))
+  stress_at <- shear_stress
+  power_at <- stream_power
 }
 root <- Sys.getenv("IPSWICH_DATA","/opt/ipswich")
 sections <- read.csv(file.path(root,"sections.csv"))
@@ -62,4 +67,33 @@ surface_at <- function(s,plane) {
   n <- sqrt(length(v)-5)
   stopifnot(n %in% c(11,101),all(is.finite(v)),all(v>=0))
   list(stats=v[1:5],grid=matrix(v[-(1:5)],n,n,byrow=TRUE))
+}
+
+hydraulics <- function(d,slope_pct,q,grain,critical) {
+  stopifnot(all(is.finite(c(q,grain,critical))),q>0,grain>0,critical>0)
+  slope <- slope_pct/100
+  ok <- d$bounded & d$width_m>0 & d$area_m2>0
+  # Original fluvgeo routines use ft and square ft for geometry, SI flow and fractional slope.
+  raw <- data.frame(xs_width=d$width_m/.3048,xs_area=d$area_m2/.3048^2,
+                    drainage_area=NA_real_,slope_gte_zero=pmax(slope,0))
+  fg <- power_at(stress_at(raw),"model_measure",discharge_value=q)
+  valid <- is.finite(slope) & slope>0
+  vel <- q/d$area_m2
+  depth <- d$area_m2/d$width_m
+  ra <- matrix(NA_real_,nrow(d),3)
+  if(any(ok)){
+    path <- tempfile()
+    on.exit(unlink(path))
+    write.table(cbind(vel[ok],depth[ok],grain/1000),path,row.names=FALSE,col.names=FALSE)
+    lines <- system2(Sys.getenv("PYTHON","python3"),c("mobility.py",shQuote(path)),stdout=TRUE)
+    stopifnot(is.null(attr(lines,"status")),length(lines)==sum(ok))
+    ra[ok,] <- as.matrix(read.table(text=lines))
+  }
+  data.frame(slope_pct=slope_pct,flow_m3s=q,D84_mm=grain,critical_shields=critical,
+    hydraulic_depth_m=ifelse(ok,depth,NA_real_),velocity_ms=ifelse(ok,vel,NA_real_),
+    slope_shear_pa=ifelse(ok & valid,fg$shear_stress_weight*47.88025898,NA_real_),
+    power_W_per_m=ifelse(valid,fg$stream_power,NA_real_),
+    unit_power_W_per_m2=ifelse(valid & ok,fg$unit_stream_power,NA_real_),
+    velocity_shear_pa=ra[,1],shields84=ra[,2],
+    mobility_ratio=ra[,2]/critical,threshold_met=ra[,2]>=critical)
 }

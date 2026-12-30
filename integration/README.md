@@ -2,6 +2,15 @@
 
 This branch adds a local Docker Compose service. The public Version 1.4 site remains on main. No commercial services, keys, uploads or external hosting are configured.
 
+## Version 1.6 | Shear stress, stream power and sediment mobility
+
+Set the trial rise, flow, D84 and critical Shields number, then calculate. Results CSV includes all inputs and outputs for the selected section. The browser does not infer a rating curve, measured grain size or observed discharge. The defaults (0.5 m rise, 10 m³/s, 16 mm D84 and 0.045 critical Shields) illustrate sensitivity only.
+
+* Pinned fluvgeo shear_stress uses hydraulic depth (area / sampled width) and the fractional DEM slope as an energy slope proxy. The adapter converts its specific-weight output from lbf/ft² to Pa. stream_power uses the model_measure branch with SI discharge and upstream gravity of 9.8 m/s². Stream power is W/m of channel and unit power is W/m². Nonpositive slopes leave these slope-dependent outputs blank.
+* River Architect shear.calculate_taux uses Q / area, hydraulic depth, D84 in metres, gravity of 9.81 m/s² and a sediment/water density ratio of 2.68. Velocity shear equals 1,000 times squared shear velocity in SI. The dimensionless mobility ratio is Shields stress for D84 divided by the user threshold. This resistance calculation does not use DEM slope. The two shear values can diverge, particularly with backwater or inconsistent stage and flow.
+* Results depending on geometry are unavailable where dry margins fail. Total stream power can still be computed with a positive slope and assumed flow. Total area can include disconnected depressions. A threshold crossing is a screening result, not evidence of transport.
+* Build checks write hydraulics.csv for all 199 stations. At default conditions 82 sections on the 1 m grid were resolved and zero met the threshold. On the 10 m grid 86 were resolved and three met the threshold. The eligible sets and sampled areas differ between grids.
+
 ## Run
 
 From the repository root with Docker Compose v2 installed, run `docker compose up --build`. Open [the local lab](http://127.0.0.1:3838). Use `docker compose down` to stop it. Building requires internet access to Debian and GitHub. The running application uses local data.

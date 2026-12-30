@@ -12,7 +12,7 @@ ui <- fluidPage(
  .measure{flex:1;background:#e7f4ee;padding:14px;border-radius:8px;min-width:130px}
  .measure b{display:block;font:600 25px system-ui}
  "))),
- tags$small("FLUVGEO ARCHITECT   /   INTEGRATION PREVIEW"),
+ tags$small("FLUVGEO ARCHITECT   /   VERSION 1.6"),
  h1("Ipswich River terrain lab"),
  p("US 1 in Topsfield to County Street in Ipswich, Massachusetts. USGS 3DEP grid at ",surfaces$resolution[1]," m resolution."),
  sidebarLayout(sidebarPanel(
@@ -20,6 +20,11 @@ ui <- fluidPage(
   sliderInput("station","Distance downstream of US 1 (m)",100,19900,11500,step=100),
   sliderInput("rise","Height above center cell (m)",.1,2,.5,step=.1),
   checkboxInput("adaptive","Extend transects to dry ground",TRUE),
+  h3("Hydraulic scenario"),
+  numericInput("flow","Discharge (m\u00b3/s)",10,min=.001,step=.1),
+  numericInput("grain","D84 grain diameter (mm)",16,min=.001,step=1),
+  numericInput("critical","Critical Shields number for D84",.045,min=.001,step=.005),
+  p("Illustrative inputs. D84 is the grain size for which 84% of material is finer."),
   actionButton("apply","Calculate both models"),
   hr(),p("Apply changes to update both results. Start at 50 m per side. Each side can extend to 500 m, stopping at dry ground, the terrain edge or another crossing of the mapped channel."),
   downloadButton("download","Section CSV"),br(),br(),downloadButton("metrics","Results CSV"),hr(),downloadButton("reachCSV","Reach CSV"),br(),br(),downloadButton("bendCSV","Bend CSV")),
@@ -31,6 +36,11 @@ ui <- fluidPage(
   hr(),textOutput("caption"),plotOutput("section",height=270),
   h3("fluvgeo \u00b7 sampled cross section"),uiOutput("fg"),
   textOutput("banks"),uiOutput("ratios"),p("The gold line is the flood-prone trial at twice the selected rise. Ratios are withheld if either endpoint is wet at the relevant level. This scenario does not identify field bankfull."),
+  h3("Shear stress and stream power"),uiOutput("hydro"),
+  p("Slope shear and power use the fitted reach slope as an energy slope proxy. Nonpositive slopes are excluded. Velocity shear uses River Architect resistance and flow divided by sampled area."),
+  h3("Sediment mobility"),uiOutput("mobility"),
+  p("Mobility ratio = velocity-based Shields number divided by your threshold. A ratio of 1 or more indicates potential motion of D84. This does not predict sediment transport rate."),
+  p("Discharge and trial depth are independent assumptions. Geometry-dependent results require dry margins. The DEM may depict a water surface."),
   h3("River Architect \u00b7 local terrain"),uiOutput("ra"),plotOutput("pools",height=315),
   p("Blue cells connect to the center cell through shared edges. Gold marks isolated low ground. Gray is above the trial plane. White indicates missing terrain. Paths outside the window are unknown."),
   p("The 100 \u00d7 100 m north-up window uses triangles between DEM cell centers. Triangles touching missing terrain are excluded."),
@@ -42,12 +52,16 @@ server <- function(input,output,session){
   req(input$station,input$rise)
   s <- as.integer(input$station)
   stopifnot(s %in% surfaces$chainage,is.finite(input$rise),input$rise>=.1,input$rise<=2)
+  validate(need(all(is.finite(c(input$flow,input$grain,input$critical))) &&
+    all(c(input$flow,input$grain,input$critical)>0) && length(c(input$flow,input$grain,input$critical))==3,
+    "Enter positive flow, grain size and critical Shields values."))
   p <- section_at(s,input$rise,!identical(input$adaptive,FALSE))
   dims <- dimensions(p,input$rise)
   local <- surface_at(s,dims$elevation_m)
-  list(s=s,p=p,d=dims,v=local$stats,grid=local$grid)
+  h<-hydraulics(dims,reaches$slope_pct[findInterval(s,reaches$start_m)],input$flow,input$grain,input$critical)
+  list(s=s,p=p,h=h,d=dims,v=local$stats,grid=local$grid)
  },ignoreNULL=FALSE)
- box <- function(title,value,unit) div(class="measure",title,tags$b(if(is.na(value)) "Unresolved" else sprintf("%.2f %s",value,unit)))
+ box <- function(title,value,unit) div(class="measure",title,tags$b(if(is.na(value)) "Unresolved" else sprintf(if(abs(value)<.1)"%.4g %s" else "%.2f %s",value,unit)))
  reach <- reactive(reaches[findInterval(result()$s,reaches$start_m),])
  bend <- reactive(bends[which.min(abs(bends$apex_m-result()$s)),])
  output$reachInfo <- renderUI({
@@ -117,10 +131,24 @@ server <- function(input,output,session){
  output$metrics <- downloadHandler(filename=function()paste0("Ipswich-results-",result()$s,"m.csv"),
   content=function(file){
    r<-result()
-   write.csv(data.frame(chainage_m=r$s,resolution_m=surfaces$resolution[1],r$d,
+   write.csv(data.frame(chainage_m=r$s,resolution_m=surfaces$resolution[1],r$d,r$h,
      plan_area_m2=r$v[1],volume_m3=r$v[2],connected_cells=r$v[3],
      isolated_cells=r$v[4],isolated_regions=r$v[5]),file,row.names=FALSE)
   })
+ output$hydro <- renderUI({
+  h<-result()$h
+  tagList(sprintf("Applied flow %g m\u00b3/s  /  Reach slope %.5f%%",h$flow_m3s,h$slope_pct),
+   div(class="results",box("Hydraulic depth",h$hydraulic_depth_m,"m"),box("Mean velocity",h$velocity_ms,"m/s")),
+   div(class="results",box("Slope shear",h$slope_shear_pa,"Pa"),box("Velocity shear",h$velocity_shear_pa,"Pa")),
+   div(class="results",box("Stream power",h$power_W_per_m,"W/m"),box("Unit power",h$unit_power_W_per_m2,"W/m\u00b2")))
+ })
+ output$mobility <- renderUI({
+  h<-result()$h
+  tagList(sprintf("D84 %g mm  /  Critical Shields %g",h$D84_mm,h$critical_shields),
+   if(is.na(h$threshold_met)) p("Unresolved section. Try extending the transect.") else
+   div(class="measure",sprintf("Shields %.4g  /  Mobility ratio %.4g",h$shields84,h$mobility_ratio),
+     tags$b(if(h$threshold_met)"At or above threshold" else "Below threshold")))
+ })
  output$ra <- renderUI({
   v<-result()$v
   div(class="results",box("Plan area below plane",v[1],"m\u00b2"),box("Volume below plane",v[2],"m\u00b3"),box("Isolated regions",v[5],""))

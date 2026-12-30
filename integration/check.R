@@ -22,3 +22,13 @@ cat("Bounded trial and flood-prone sections, windows with isolated lows:",
  sum(metrics$bounded),sum(metrics$flood_bounded),sum(surfaces$isolated_regions>0),"\n")
 write.csv(cbind(surfaces,metrics),file.path(root,"check.csv"),row.names=FALSE)
 cat("Both engines passed on",nrow(metrics),"sections.\n")
+
+h <- hydraulics(metrics,reaches$slope_pct[findInterval(surfaces$chainage,reaches$start_m)],10,16,.045)
+stopifnot(all(is.na(h$shields84)==!metrics$bounded),
+ all(is.na(h$power_W_per_m)==(h$slope_pct<=0)),
+ all(h$threshold_met[metrics$bounded]==(h$mobility_ratio[metrics$bounded]>=1)))
+probe <- hydraulics(data.frame(width_m=c(5,5),area_m2=c(10,10),bounded=TRUE),c(.1,-.1),10,16,.045)
+stopifnot(abs(probe$slope_shear_pa[1]-19.61)<.05,abs(probe$power_W_per_m[1]-98)<1e-6,
+ abs(probe$unit_power_W_per_m2[1]-19.6)<1e-6,is.na(probe$slope_shear_pa[2]))
+write.csv(cbind(surfaces,metrics,h),file.path(root,"hydraulics.csv"),row.names=FALSE)
+print(table(h$threshold_met,useNA="always"))
