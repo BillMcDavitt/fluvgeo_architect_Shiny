@@ -150,3 +150,16 @@ for(const step of [1,4,12,24]){
  assert.equal(frames.at(-1),2975)
 }
 console.log('January event continuity, peak inclusion and all playback speeds passed')
+
+const {floodHours,floodDepth}=new Function('ND',require('fs').readFileSync('rem.js','utf8')+';return {floodHours,floodDepth}')(-9999)
+const basin13={w:4,z:new Float32Array([0,2,-1,-9999,1,3,0,0]),seeds:[0]}
+const levels13=[0,2.5,1.5,2.5,3,0]
+assert.deepEqual([...floodHours(basin13,levels13)],[1.5,.75,.75,-9999,1,.25,.75,.75])
+assert.deepEqual([...floodDepth(basin13,floodGrid(basin13,1.5).wet,1.5)],[1.5,0,0,-9999,.5,0,0,0])
+const jan13=stage.map(r=>r[1]-4)
+const check13=floodHours(basin13,jan13)
+const direct13=new Float32Array(8)
+for(const h of jan13)floodGrid(basin13,h).wet.forEach((v,i)=>{if(v===2)direct13[i]+=.25})
+direct13[3]=-9999
+assert.deepEqual(check13,direct13)
+console.log('Depth, duration, barriers, repeated floods and full January series passed')

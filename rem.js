@@ -43,6 +43,46 @@ function floodGrid(g,level){
  }
  return {wet,n,low}
 }
+// Sweep observed levels upward. A cell first connects at the lowest stage
+// with a complete four-neighbor path to a wet river sample. Every higher
+// observation then counts, regardless of its position in the time series.
+function floodHours(g,offsets){
+ const {w,z,seeds}=g,sorted=offsets.slice().sort((a,b)=>a-b)
+ const hours=new Float32Array(z.length),queue=new Int32Array(z.length)
+ const next=new Int32Array(z.length),head=new Int32Array(sorted.length).fill(-1)
+ for(let i=0;i<z.length;i++){
+  if(z[i]===ND){hours[i]=ND;continue}
+  let a=0,b=sorted.length
+  while(a<b){
+   const mid=(a+b)>>1
+   if(sorted[mid]<z[i])a=mid+1
+   else b=mid
+  }
+  if(a<sorted.length){next[i]=head[a];head[a]=i}
+ }
+ let end=0,start=0,level,total
+ function add(i){
+  if(hours[i]===0&&z[i]<=level){hours[i]=total;queue[end++]=i}
+ }
+ for(let j=0;j<sorted.length;j++){
+  if(j&&sorted[j]===sorted[j-1])continue
+  level=sorted[j];total=(sorted.length-j)/4
+  for(const i of seeds)add(i)
+  for(let i=head[j];i>=0;i=next[i]){
+   if((i%w&&hours[i-1]>0)||(i%w<w-1&&hours[i+1]>0)||hours[i-w]>0||hours[i+w]>0)add(i)
+  }
+  while(start<end){
+   const i=queue[start++]
+   if(i%w)add(i-1)
+   if(i%w<w-1)add(i+1)
+   add(i-w);add(i+w)
+  }
+ }
+ return hours
+}
+function floodDepth(g,wet,level){
+ return g.z.map((z,i)=>z===ND?ND:wet[i]===2?Math.max(0,level-z):0)
+}
 function remStation(line){
  const fit=fitTrend(line)
  let best=null
@@ -133,10 +173,11 @@ function initREM(){
   const [date,h]=records[+time.value]
   const info=date.replace('T',' ')+' UTC · '+fmt(h*scale())+' '+unitName()
   time.setAttribute('aria-valuetext',info)
-  $('eventRead').textContent=eventIndex===null?(mapped?'USGS snapshot mapped · ':'')+'Preview · '+info+' · Press play to map':info+' · '+$('remStats').textContent.split('  ·')[0]
+  $('eventRead').textContent=layer.value==='duration'?'Full month · peak marker at '+info:eventIndex===null?(mapped?'USGS snapshot mapped · ':'')+'Preview · '+info+' · Press play to map':info+' · '+$('remStats').textContent.split('  ·')[0]
   chart()
  }
- function showFrame(i){
+ function showFrame(i,summary=false){
+  if(!summary&&['maximum','duration'].includes(layer.value))layer.value='depth'
   if(!link.checked||!g)return
   obs.value=i
   if($('remMode').value==='off')$('remMode').value='connected'
@@ -170,7 +211,8 @@ function initREM(){
  function detach(reset=false,advance=false){
   if(!advance)pause()
   eventIndex=null
-  if(reset)time.value=0
+  if(!advance)resetLayer()
+  if(reset){time.value=0;hours=null;probe=-1}
   request?.abort();request=null;refresh.disabled=false;mapped=false
   status.textContent=''
   if(reset)latest=null
@@ -205,7 +247,7 @@ function initREM(){
     renderLive();return
    }
    level=(data.stage.value+readGageZero())*.3048-station.base
-   eventIndex=null;mapped=true;source=''
+   resetLayer();eventIndex=null;mapped=true;source=''
    if($('remMode').value==='off')$('remMode').value='connected'
    status.textContent='Updated '+utc(Date.now())
    units()
@@ -225,7 +267,7 @@ function initREM(){
   if(!ok)link.checked=false
   $('linkInfo').textContent=!station?'Select a centerline within 100 m of the Ipswich gage.':!ok?'Enter a finite assumed zero in Hydrology.':
    'Nearest profile sample '+dist(station.distance)+' away · fitted elevation '+dist(station.base)+' · assumed zero '+fmt(zero*scale())+' '+unitName()+' NAVD88'
-  $('eventJump').hidden=$('eventPanel').hidden=$('linkControls').hidden=!link.checked
+  $('floodTools').hidden=$('eventJump').hidden=$('eventPanel').hidden=$('linkControls').hidden=!link.checked
   if(!link.checked)return
   const {stage,q}=remRating(station.base,zero,level,rating)
   $('linkResult').textContent='Stage '+fmt(stage*scale())+' '+unitName()+' · '+(q===null?'Outside rating — discharge unavailable':'Rating estimate '+fmt(q*flowScale())+' '+flowUnit())
@@ -247,6 +289,7 @@ function initREM(){
    $('linkError').textContent=flow?'Enter '+(.01*flowScale()).toPrecision(6)+' to '+fmt(4700*flowScale())+' '+flowUnit():'Enter '+fmt(2*scale())+' to '+fmt(10.7*scale())+' '+unitName()
    return
   }
+  if(observed&&!advance&&layer.value!=='extent'){pause();layer.value='depth';advance=true}
   detach(false,advance)
   if(observed){eventIndex=+obs.value;time.value=eventIndex}
   level=(h+readGageZero())*.3048-station.base
@@ -256,9 +299,9 @@ function initREM(){
  $('linkApply').onclick=()=>apply(false)
  $('linkUse').onclick=()=>apply(true)
  $('reviewZero').onclick=()=>$('toHydro').click()
- link.onchange=()=>{detach(true);source='';sync();describeFrame()}
+ link.onchange=()=>{detach(true);source='';sync();draw()}
  kind.onchange=sync
- window.addEventListener('zerochange',()=>{detach(true);link.checked=false;source='';sync()})
+ window.addEventListener('zerochange',()=>{detach(true);link.checked=false;source='';sync();draw()})
  function paint(){
   if(!g)return
   const colors=palettes[+$('remStyle').value].map(s=>s.match(/\w\w/g).map(x=>parseInt(x,16)))
@@ -277,6 +320,67 @@ function initREM(){
   bar.style.background='linear-gradient(to right,'+palettes[+$('remStyle').value].join(',')+')'
   draw()
  }
+ const layer=$('floodLayer')
+ let hours,values,legend,probe=-1
+ function resetLayer(){
+  layer.value='extent';values=null
+  $('floodLegend').hidden=$('floodTif').hidden=true
+  $('reliefLegend').hidden=false
+ }
+ layer.onchange=()=>{
+  pause()
+  if(layer.value==='extent'){draw();return}
+  $('remMode').value='connected'
+  showFrame(layer.value==='depth'?+time.value:peak,true)
+ }
+ function inspect(){
+  $('floodProbe').textContent=probe<0?'Select a map cell for its value.':values[probe]===ND?'Outside mapped terrain':values[probe]===0?'Dry or zero depth':layer.value==='duration'?values[probe]+' hours inundated':dist(values[probe])+' above terrain'
+ }
+ canvas.onclick=e=>{
+  if(!values)return
+  const r=canvas.getBoundingClientRect()
+  probe=Math.floor((e.clientY-r.top)*g.h/r.height)*g.w+Math.floor((e.clientX-r.left)*g.w/r.width)
+  inspect()
+ }
+ function thematic(image,wet,area){
+  const duration=layer.value==='duration'
+  if(duration&&!hours)hours=floodHours(g,records.map(r=>(r[1]+readGageZero())*.3048-station.base))
+  values=duration?hours:floodDepth(g,wet,level)
+  const cuts=duration?[6,24,72,168,336,720]:[.1,.25,.5,.75,1,1.5]
+  const colors=duration?['#fff2ac','#fed274','#fe9646','#ec543b','#bb2862','#792781','#441961']:['#d5ffff','#8de8ea','#3bcecf','#119aba','#1369b0','#273b99','#25155c']
+  const rgb=colors.map(c=>c.match(/\w\w/g).map(v=>parseInt(v,16)))
+  let high=0,positive=0
+  for(let i=0;i<values.length;i++){
+   const v=values[i],p=i*4
+   if(v===ND)continue
+   if(v<=0){
+    const gray=85+(image.data[p]+image.data[p+1]+image.data[p+2])/7
+    image.data[p]=image.data[p+1]=image.data[p+2]=gray
+   }else{
+    positive++;high=Math.max(high,v)
+    let k=0
+    while(v>cuts[k])k++
+    image.data.set(rgb[k],p)
+   }
+  }
+  const title=duration?'January inundation (h)':(layer.value==='maximum'?'January maximum depth':'Flood depth')+' ('+unitName()+')'
+  const labels=colors.map((_,i)=>(i===cuts.length?'> ':'≤ ')+(duration?cuts[Math.min(i,5)]:+(cuts[Math.min(i,5)]*factor()).toFixed(2)))
+  legend={title,colors,labels}
+  $('floodSummary').textContent=title+' · '+area(positive)+' · highest '+(duration?high+' h':dist(high))
+  $('floodScale').replaceChildren(...colors.map((color,i)=>{
+   const b=document.createElement('span')
+   b.style.cssText='padding:5px 8px;border-radius:4px;background:'+color+';color:'+(i<3?'#102832':'white')
+   b.textContent=labels[i];return b
+  }))
+  $('floodTif').textContent=duration?'Hours GeoTIFF ↓':'Depth GeoTIFF (m) ↓'
+  inspect()
+ }
+ $('floodTif').onclick=()=>{
+  pause()
+  if(!values)return
+  const name=layer.value==='depth'?'depth_'+records[eventIndex][0].replace(':','')+'Z':layer.value
+  save(new Blob([encodeDEM({...d,z:values})],{type:'image/tiff'}),'Ipswich_202401_'+name+(layer.value==='duration'?'_hours':'_m')+'.tif')
+ }
  function draw(){
   if(!g)return
   const mode=$('remMode').value,{wet,n,low}=floodGrid(g,level)
@@ -286,9 +390,15 @@ function initREM(){
    const a=Math.min(1,(level-g.z[i])/1.5)
    image.data[4*i]=15;image.data[4*i+1]=162-99*a;image.data[4*i+2]=255-70*a
   }
-  ctx.putImageData(image,0,0)
   const area=v=>(v*g.sx*g.sy/(unitName()==='ft'?4046.8564224:10000)).toFixed(3)+(unitName()==='ft'?' ac':' ha')
-  $('remStats').textContent=area(n)+' connected  ·  '+area(low-n)+' isolated  ·  '+area(low)+' total at or below level ('+(100*low/g.count).toFixed(1)+'% of mapped area)'
+  if(layer.value==='extent')resetLayer()
+  else{
+   $('floodLegend').hidden=$('floodTif').hidden=false
+   $('reliefLegend').hidden=true
+   thematic(image,wet,area)
+  }
+  ctx.putImageData(image,0,0)
+  $('remStats').textContent=(layer.value==='duration'?'At January peak · ':'')+area(n)+' connected  ·  '+area(low-n)+' isolated  ·  '+area(low)+' total at or below level ('+(100*low/g.count).toFixed(1)+'% of mapped area)'
   describeFrame()
  }
  function label(){
@@ -313,7 +423,7 @@ function initREM(){
   if(!['ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].includes(e.key))return
   e.preventDefault();slider.value=level*factor()+(['ArrowUp','ArrowRight'].includes(e.key)?1:-1)*(unitName()==='ft'?.1:.05);slider.oninput()
  }
- $('remStyle').onchange=paint;$('remMode').onchange=()=>{pause();draw()}
+ $('remStyle').onchange=paint;$('remMode').onchange=()=>{pause();resetLayer();draw()}
  window.addEventListener('displayunits',units)
  function save(blob,name){
   const link=document.createElement('a');link.download=name;link.href=URL.createObjectURL(blob);link.click()
@@ -326,15 +436,15 @@ function initREM(){
   const c=out.getContext('2d'),s=Math.min(2980/(g.w*g.sx),2040/(g.h*g.sy)),w=g.w*g.sx*s,h=g.h*g.sy*s
   c.fillStyle='#080f18';c.fillRect(0,0,3840,2160)
   c.imageSmoothingQuality='high';c.drawImage(canvas,2290-w/2,1080-h/2,w,h)
-  c.fillStyle='#90e4cd';c.font='32px sans-serif';c.fillText('R I V E R   /   1 2',115,370)
+  c.fillStyle='#90e4cd';c.font='32px sans-serif';c.fillText('R I V E R   /   1 3',115,370)
   c.fillStyle='white';c.font='94px Georgia';c.fillText($('remTitle').value.trim()||'River reach',110,535,640)
-  c.font='39px sans-serif';c.fillText('Relative elevation ('+unitName()+')',115,680)
-  palettes[+$('remStyle').value].forEach((color,i)=>{
+  c.font='39px sans-serif';c.fillText(values?legend.title:'Relative elevation ('+unitName()+')',115,680,650)
+  ;(values?legend.colors:palettes[+$('remStyle').value]).forEach((color,i)=>{
    c.fillStyle=color;c.fillRect(115,750+i*75,95,74);c.fillStyle='white'
-   c.fillText($('remTicks').children[i].textContent,245,803+i*75)
+   c.fillText(values?legend.labels[i]:$('remTicks').children[i].textContent,245,803+i*75)
   })
   const m=$('remMode')
-  if(m.value!=='off'){
+  if(values){c.fillStyle='#999';c.fillRect(115,1340,95,55);c.fillStyle='white';c.fillText('Dry / zero',245,1382)}else if(m.value!=='off'){
    c.fillStyle='#109fff';c.fillRect(115,1340,95,55);c.fillStyle='white'
    c.fillText(m.selectedOptions[0].text+' · '+$('remValue').textContent,245,1382,510)
   }
@@ -344,8 +454,8 @@ function initREM(){
   c.fillText('Fitted profile · exploratory model',115,1820)
   if(link.checked&&m.value!=='off'){
    c.fillText('USGS 01102000 · assumed zero '+fmt(readGageZero()*scale())+' '+unitName(),115,1890,640)
-   c.fillText($('linkResult').textContent,115,1940,650)
-   if(eventIndex!==null)c.fillText(source,115,1990,650)
+   c.fillText(layer.value==='duration'?'January 2024 UTC · 2,976 quarter hours':$('linkResult').textContent,115,1940,650)
+   if(eventIndex!==null&&layer.value!=='duration')c.fillText(source,115,1990,650)
    if(mapped){
     c.fillText('Stage · '+utc(latest.stage.time)+' · '+latest.stage.status,115,1990,650)
     c.fillText(report.children[1].textContent,115,2040,650)

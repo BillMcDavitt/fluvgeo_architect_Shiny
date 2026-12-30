@@ -2,6 +2,16 @@
 
 [Open the workbench](https://billmcdavitt.github.io/fluvgeo_architect_Shiny/)
 
+## Version 1.3 · January 2024 depth and duration
+
+Choose **Study area → Get terrain**, review the assumed zero and enable **Link slider**. Choose **View flood hydrograph** and use **January 2024 map** above the map. Select a cell to inspect its value. Scrubbing or playing a monthly summary switches to depth at the current observation.
+
+* **Depth at selected time** subtracts the DEM from the fitted water surface in connected cells. **Maximum depth** uses the highest observed stage, since all cells share a uniform offset and connectivity increases with stage.
+* **Total inundation hours** uses all 2,976 January UTC observations regardless of playback speed. Each connected observation counts for 0.25 hours (744 hours possible). Separate wet periods add together. Cells activate at the lowest level that connects them by four neighbors to a submerged channel sample. Equality counts as wet. The slider and hydrograph marker show the peak for context.
+* The layer button exports Float32 GeoTIFFs in metres or hours with zero for dry cells and −9999 outside the mask. The original REM export stays unchanged. PNG legends follow display units.
+
+Results include the channel. Depth is above the mapped DEM surface, which can include water. Actual submerged bed depths, floodplain storage, drainage delays and hydraulic routing are not represented.
+
 ## Version 1.2 · January 2024 flood playback
 
 For the Ipswich example choose **Study area → Get terrain**. Review the assumed zero, enable **Link slider** and choose **View flood hydrograph**. Press **Play flood** to animate the blue inundation overlay. Click or drag on the graph, jump to the monthly peak, or use arrow keys on the time slider. The PNG captures the current mapped frame and its UTC time.
