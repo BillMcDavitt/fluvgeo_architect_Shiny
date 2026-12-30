@@ -3,6 +3,8 @@ library(shiny)
 sample_data <- read.csv(text = "station,elevation,proposed\n0,108,108\n6,106,106\n12,105.7,105\n16,105,103\n20,102,102\n24,100.6,101\n28,100,101\n32,100.4,101\n38,102,102\n42,105,104\n48,105.5,105.5\n55,107,107")
 ui <- fluidPage(
   titlePanel("FluvGeo Architect | Survey comparison"),
+  fileInput("area", "Optional study boundary GeoJSON for HydroGeoFetch", accept = c(".geojson",".json")),
+  tableOutput("stations"),
   fileInput("csv", "Survey CSV in feet (optional)", accept = ".csv"),
   uiOutput("level"), plotOutput("section"),
   h4("Comparison with fluvgeo station sampling"),
@@ -10,6 +12,16 @@ ui <- fluidPage(
   p("Sample width assumes uniform spacing. The integrated result clips each segment at the waterline.")
 )
 server <- function(input, output, session) {
+  output$stations <- renderTable({
+    req(input$area)
+    validate(need(requireNamespace("hydrogeofetch", quietly=TRUE) && requireNamespace("sf", quietly=TRUE),
+                  "Station lookup requires hydrogeofetch and sf on the Shiny host."))
+    features <- sf::st_read(input$area$datapath, quiet=TRUE)
+    area <- features[sf::st_geometry_type(features) == "POLYGON", ]
+    validate(need(nrow(area)==1, "Choose one exported study polygon."))
+    gages <- hydrogeofetch::get_nwis(AOI=area, t_srs=4326)
+    sf::st_drop_geometry(sf::st_filter(gages, sf::st_transform(area,4326)))
+  })
   survey <- reactive({
     d <- if (is.null(input$csv)) sample_data else read.csv(input$csv$datapath)
     validate(need(all(c("station","elevation") %in% names(d)) &&
