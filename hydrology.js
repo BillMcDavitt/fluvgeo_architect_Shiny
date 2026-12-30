@@ -32,9 +32,11 @@ function seriesFrom(data,stage){
  if(rows.length<2)throw Error('Fewer than two valid readings. Choose another range.')
  return rows.sort((a,b)=>a[0].localeCompare(b[0]))
 }
+let readGageZero
 function initHydrology(){
  const {daily,stage,peaks,rating}=ipswichRecords
  let q=daily,h=stage,zero=19.83,trial=5,candidate=null
+ readGageZero=()=>zero
  let duration=ranks(q),flood=ranks(peaks)
  const scale=()=>unitName()==='ft'?1:.3048
  const fu=()=>unitName()+'³/s'
@@ -168,6 +170,7 @@ function initHydrology(){
  }
  for(const b of $('hnav').children)b.onclick=()=>panel(b.dataset.panel)
  function open(){
+ $('regional').hidden=true;$('regionalBtn').setAttribute('aria-pressed',false)
  $('hydrology').hidden=false;$('mapview').hidden=$('sections').hidden=true
  for(const id of ['maps','sectionsBtn','hydroBtn'])$(id).setAttribute('aria-pressed',id==='hydroBtn')
  render();window.scrollTo(0,0)

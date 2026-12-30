@@ -68,3 +68,18 @@ assert.equal(nearestCandidate([{center:[-70.893661,42.659817]}]).distance,0)
 assert.throws(()=>seriesFrom({features:[],links:[{rel:'next'}]},false))
 assert.throws(()=>seriesFrom({features:[{properties:{monitoring_location_id:'OTHER'}}]},true))
 console.log('Ipswich series, frequency, rating and station matching passed')
+
+const {regionalModels,rhg,departure,regionalFlow}=new Function('interpolate','ranks',require('fs').readFileSync('regional.js','utf8').split('function initRegional')[0]+';return {regionalModels,rhg,departure,regionalFlow}')(interpolate,ranks)
+for(const [i,target] of [[0,[105.69,3.97,419.75,1763.96]],[1,[114.93,4.39,503.5,2600.97]],[2,[77.71,null,null,null]]]){
+ const got=['width','depth','area','discharge'].map(k=>rhg(regionalModels[i],k,125))
+ assert.deepEqual(got.map(v=>v===null?null:+v.toFixed(2)),target)
+}
+assert.equal(rhg(regionalModels[0],'width',330),null)
+assert.equal(rhg(regionalModels[0],'area',.59),null)
+assert.equal(departure(null,1),null)
+assert.equal(departure(125,100),25)
+assert.equal(departure(125*.3048,100*.3048),25)
+const info=regionalFlow(rhg(regionalModels[0],'discharge',125),peaks,rating)
+assert.equal(info.two,1120)
+assert(Math.abs(interpolate(rating,info.stage)-1763.9612779323609)<1e-7)
+console.log('Regional dimensions, basin limits, departures and inverse rating passed')

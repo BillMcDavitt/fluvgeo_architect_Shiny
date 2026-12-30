@@ -1,5 +1,6 @@
 let atlas
 function showMap(on){
+ $('regional').hidden=true;$('regionalBtn').setAttribute('aria-pressed',false)
  $('hydrology').hidden=true;$('hydroBtn').setAttribute('aria-pressed',false)
  $('mapview').hidden=!on
  $('sections').hidden=on

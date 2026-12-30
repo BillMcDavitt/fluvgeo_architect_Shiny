@@ -2,6 +2,20 @@
 
 [Open the workbench](https://billmcdavitt.github.io/fluvgeo_architect_Shiny/)
 
+## Version 0.7 · Regional hydraulic geometry
+
+Choose **Regional curves** to view regional estimates immediately. To compare the Ipswich terrain scenario, first select **Get terrain** in the default study area. **Compare regional curves** links from the bankfull panel. The input is the [USGS 01102000 upstream area](https://waterdata.usgs.gov/monitoring-location/USGS-01102000/) of 125 mi², independent of the terrain polygon. Exploring another basin area pauses station-specific comparisons. Use **Use Ipswich area** to restore them.
+
+The browser ports the CC0 [RegionalCurve RHG function](https://github.com/FluvialGeomorph/RegionalCurve/blob/9720c1cf3fd86bfb9292a42b1a0fd45f9dcf58c6/R/RHG.R) and uses nine [published coefficient rows](https://github.com/FluvialGeomorph/RegionalCurve/blob/9720c1cf3fd86bfb9292a42b1a0fd45f9dcf58c6/data-raw/regional_curve_equations.csv) from version 2026.12.11. Each dimension equals intercept × area^slope in US customary units. The optional R Shiny companion directly calls RegionalCurve::RHG for Massachusetts when installed. The website requires no R installation.
+
+* Massachusetts, Bent & Waite (2013), 33 sites, 0.60–329 mi². Primary screening comparison.
+* Northeast (Appalachian Plateau, New England, Piedmont, Valley and Ridge), Bent & Waite (2013), 334 sites, 0.1–396 mi².
+* New England, Faustini et al. (2009), 45 sites, 1–250 mi². Width only.
+
+The log-log chart plots each curve over its tabulated range. Width, mean depth, area and discharge are independently fitted. Differences are 100 × (local / regional − 1). Geometry uses the nearest generated section within 100 m and the medians of valid sections. No-data values remain blank. The rating comparison interpolates stage from discharge on provisional rating 35. Gage-derived scenario discharge remains blank unless you explicitly enable the assumed gage zero under **Hydrology → Rating & bankfull**. The CSV includes the model, trial height, assumption, units and available comparisons. The empirical 2-year peak and the 95 observed annual peaks provide separate context.
+
+Review [USGS SIR 2013–5155](https://pubs.usgs.gov/sir/2013/5155/) for land use, slope, regulation and other limitations. Ipswich peak records carry code 5. Local applicability and actual bankfull elevations require field review.
+
 ## Version 0.6 · Hydrology at Ipswich River near Ipswich, MA
 
 Select **Hydrology** to inspect the example without downloading terrain. The tab stays tied to [USGS 01102000](https://waterdata.usgs.gov/monitoring-location/USGS-01102000/) when the map moves. The unit selector changes plots and exports. Move the pointer over a plot or use its slider to read individual observations. The site includes the following USGS snapshots in ipswich.js.

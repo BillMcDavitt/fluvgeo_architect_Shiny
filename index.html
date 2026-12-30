@@ -6,12 +6,12 @@
 .terrainBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.terrainBar label{margin:0 0 0 auto}.terrainBar input{width:88px;vertical-align:middle}#mapview .terrainBar select{width:auto}#retrieve{background:#08665d;color:white}#ramp{width:120px;height:12px;background:linear-gradient(90deg,#165879,#59ae9d,#d6d690,#b5875c,#fff6e0);border-radius:3px}#metadata{letter-spacing:0;font-weight:500}#detailsDEM{padding-bottom:10px}#progress{font-size:14px}#atlas{margin-top:8px}
 #profiles{margin:18px 0;padding:16px}#profiles .terrainBar{margin:10px 0}#profiles label{margin:0 auto 0 0}#profiles select{width:auto}#profiles h3{margin-bottom:4px}#longPlot{cursor:crosshair}#generate,#analyze{color:white;background:#08665d}#profiles button{font-size:14px}
 #bank{margin-top:22px;background:#f6fbf9;padding:18px}#bank table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}#bank td,#bank th{padding:8px 4px;border-bottom:1px solid #cadcd8;text-align:right}#bank td:first-child,#bank th:first-child{text-align:left}#bank th{background:#e2efeb}#bank h2{margin-top:6px}#bank #bfCSV{background:#08665d;color:white;margin-left:auto}#bfList button{white-space:nowrap}#bank{overflow-x:auto}#bfStatus{color:#744018}#bank input[type=checkbox]{width:auto}
-#hydrology section[hidden],#hydrology[hidden]{display:none}#hydrology input[type=date]{padding:7px;border:1px solid #a5bcb8;border-radius:6px;color:inherit}.hstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:14px 0}.hstats div,#compare:not(:empty){padding:14px;background:#edf6f3;border-radius:8px}.hstats strong{font-size:20px}#hydrology svg{max-height:340px;cursor:crosshair}#hydrology output{font-weight:600;color:#075a55}#hydrology table{border-collapse:collapse;width:100%}#hydrology th,#hydrology td{padding:8px;text-align:right;border-bottom:1px solid #dbe6e0}#hydrology label{margin:0}#hydrology .hread{display:block;min-height:36px;text-align:center}#hydrology a{color:#045c61}#hydrology h2{margin:10px 0}#hydrology .hchart{overflow:auto}#hydrology .hchart svg{min-width:580px}#hydrology button[aria-pressed=true]{background:#08665d}</style>
-<header><b>≋ &nbsp; FluvGeo Architect</b><select style="color:#143c40" id="display" aria-label="Display units"><option value="m">Metric · m</option><option value="ft">US customary · ft</option></select><button id="maps" aria-pressed="true">Study area</button><button id="sectionsBtn" aria-pressed="false">Cross sections</button><button id="hydroBtn" aria-pressed="false">Hydrology</button><a href="https://github.com/BillMcDavitt/fluvgeo_architect_Shiny">GitHub ↗</a></header>
+#hydrology section[hidden],#hydrology[hidden]{display:none}#hydrology input[type=date]{padding:7px;border:1px solid #a5bcb8;border-radius:6px;color:inherit}.hstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:14px 0}.hstats div,#compare:not(:empty){padding:14px;background:#edf6f3;border-radius:8px}.hstats strong{font-size:20px}#hydrology svg{max-height:340px;cursor:crosshair}#hydrology output{font-weight:600;color:#075a55}#hydrology table{border-collapse:collapse;width:100%}#hydrology th,#hydrology td{padding:8px;text-align:right;border-bottom:1px solid #dbe6e0}#hydrology label{margin:0}#hydrology .hread{display:block;min-height:36px;text-align:center}#hydrology a{color:#045c61}#hydrology h2{margin:10px 0}#hydrology .hchart{overflow:auto}#hydrology .hchart svg{min-width:580px}#hydrology button[aria-pressed=true]{background:#08665d}#regional section{margin:16px 0}#regional .bar{margin:10px 0;align-items:center}#regional label{margin:0}#regional input{width:132px}#regional a{color:#006457}#regional th,#regional td{text-align:right;padding:10px 8px;border-bottom:1px solid #d5e1de;font-size:15px;font-variant-numeric:tabular-nums}#regional th:first-child,#regional td:first-child{text-align:left}#regional table{width:100%;border-collapse:collapse;white-space:nowrap}#regional th{background:#edf6f3}#regional .current{background:#fff2d9}.rcScroll{overflow:auto}#rcPlot{min-width:570px;max-height:395px}#rcLegend b{margin-right:15px;display:inline-block}#rcExport,#rcReset{background:#07655b;color:white}#rcFlow{background:#edf6f3;border-radius:8px;padding:14px}#rcEquation{font-variant-numeric:tabular-nums}</style>
+<header><b>≋ &nbsp; FluvGeo Architect</b><select style="color:#143c40" id="display" aria-label="Display units"><option value="m">Metric · m</option><option value="ft">US customary · ft</option></select><button id="maps" aria-pressed="true">Study area</button><button id="sectionsBtn" aria-pressed="false">Cross sections</button><button id="hydroBtn" aria-pressed="false">Hydrology</button><button id="regionalBtn" aria-pressed="false">Regional curves</button><a href="https://github.com/BillMcDavitt/fluvgeo_architect_Shiny">GitHub ↗</a></header>
 <style>
 header{flex-wrap:wrap}header button{background:transparent;color:white;border:1px solid #749493;padding:7px 13px}header button[aria-pressed=true]{background:#dbf2e7;color:#123f40}#atlas{height:clamp(440px,66vh,820px);isolation:isolate;background:#dde8e6;border-radius:12px}#tools{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}#tools button{font-size:14px;padding:8px}#where{width:100%;padding:10px;border-radius:6px;border:1px solid #799996}#mapview .layout{grid-template-columns:306px 1fr}#mapview aside{padding:18px}#mapview select{width:100%}#mapview hr{margin:14px 0}#readout{font-size:14px}button:disabled{opacity:.52;cursor:default}#mapview p{margin:9px 0}#notice{color:#8b3805}#atlas .leaflet-control-attribution{max-width:75vw}#selected{overflow-wrap:anywhere}#mapview h1{margin-bottom:22px}@media(max-width:800px){#mapview .layout{grid-template-columns:1fr}header a{display:none}header b{width:100%}#mapview aside{padding:15px}#atlas{height:55vh}}
 </style>
-<main id="mapview"><small>FLUVIAL GEOMORPHOLOGY &nbsp; / &nbsp; 0.6</small><h1>Study area</h1>
+<main id="mapview"><small>FLUVIAL GEOMORPHOLOGY &nbsp; / &nbsp; 0.7</small><h1>Study area</h1>
 <div class="layout"><aside>
 <form id="search"><label for="where">Address or latitude, longitude</label><input id="where" placeholder="42.659817, -70.893661" required maxlength="220"><div id="tools"><button id="find">Find location</button><button type="button" id="home">Ipswich example</button></div></form>
 <label for="base">Basemap</label><select id="base"><option>Street map</option><option>Aerial imagery</option><option>USGS topographic</option></select>
@@ -54,7 +54,7 @@ header{flex-wrap:wrap}header button{background:transparent;color:white;border:1p
 <div class="terrainBar"><label for="bfHeight">Height above trend (<span class="du"></span>)</label>
 <input id="bfHeight" type="number" min="0" step="any"><button id="bfReset">Reset height</button></div>
 <input id="bfSlider" type="range" aria-label="Candidate bankfull height">
-<p id="bfSlope"></p><button id="toHydro">Compare with gage</button>
+<p id="bfSlope"></p><button id="toHydro">Compare with gage</button> <button id="rcJump">Compare regional curves</button>
 <label><input type="checkbox" id="relative"> Detrend both profiles</label>
 <svg id="trendPlot" role="img" viewBox="0 0 700 222"></svg><p>Along-channel distance (<span class="du"></span>) · DEM in green, fitted reference in gray, candidate level in blue.</p><h3 id="bfTitle"></h3>
 <svg id="bfChart" role="img" viewBox="0 0 700 238"></svg>
@@ -69,6 +69,34 @@ header{flex-wrap:wrap}header button{background:transparent;color:white;border:1p
 <p id="notice" role="alert"></p>
 <p id="help" role="status">Pan and zoom to explore. Select a blue stream segment to highlight it in orange.</p>
 <p>Boundaries and reaches are independent of the survey. Export before reloading. Terrain and station searches share the boundary extent with USGS. Map views are sent to tile and stream providers. Address searches go to OpenStreetMap Nominatim.</p></div></div></main>
+<main id="regional" hidden>
+<small>USGS 01102000 &nbsp; / &nbsp; IPSWICH RIVER</small>
+<h1>Regional hydraulic geometry</h1>
+<p>Compare regional bankfull estimates with the Ipswich terrain scenario and annual peak record. The <a href="https://waterdata.usgs.gov/monitoring-location/USGS-01102000/">gage drainage area</a> covers the upstream watershed, separate from the small terrain boundary.</p>
+<section>
+<div class="bar"><label>Regional model <select id="rcModel"><option>Massachusetts</option><option>Northeast</option><option>New England · width only</option></select></label>
+<label><span id="rcUnits">Drainage area</span> <input type="number" id="rcArea" step="any" min="0"></label><button id="rcReset">Use Ipswich area</button></div>
+<p id="rcRange" role="status"></p>
+<div class="hstats" id="rcCards"></div>
+<div class="bar"><h2>Regional curves</h2><select id="rcDim" aria-label="Curve measurement"><option value="width">Width</option><option value="depth">Mean depth</option><option value="area">Area</option><option value="discharge">Discharge</option></select></div>
+<div class="rcScroll"><svg id="rcPlot" role="img" viewBox="0 0 880 330"></svg></div>
+<p id="rcLegend"></p><p id="rcEquation"></p>
+<div class="rcScroll"><table><thead id="rcHead"></thead><tbody id="rcModels"></tbody></table></div>
+<p>Each measure is fitted independently. A dash means unavailable or outside the published area range. R² describes the study fit, not uncertainty at this gage.</p>
+</section>
+<section id="rcLocal">
+<h2>Ipswich comparison</h2>
+<p id="rcScenario"></p>
+<div class="bar"><button id="rcBank">Open terrain scenario</button><button id="rcHydro">Check gage assumptions</button><button id="rcExport">Comparison CSV ↓</button></div>
+<div class="rcScroll"><table><thead><tr><th>Measure</th><th>Regional</th><th>Near gage</th><th>Difference</th><th>Reach median</th><th>Difference</th><th>Count</th></tr></thead><tbody id="rcComparison"></tbody></table></div>
+<p>Differences use the selected regional estimate as the denominator. Terrain estimates depend on the trial height and may miss submerged channel depth.</p>
+<h3>Discharge and gage record</h3><p id="rcFlow"></p><p id="rcRating"></p>
+</section>
+<section><h2>Applicability</h2>
+<p>The <a href="https://pubs.usgs.gov/sir/2013/5155/">Massachusetts study</a> specifies little or no regulation, urban land use below about 25% and mean basin slope between 2.2% and 23.9%. Basin slope differs from the fitted channel profile. Local land use and basin slope have not been verified here. All 95 Ipswich peaks carry USGS code 5 for possible regulation or diversion effects.</p>
+<p>Use these screening estimates alongside surveyed bank indicators. The Northeast comparison pools several physiographic regions. The New England relationship estimates width only.</p>
+<p>Source · <a href="https://github.com/FluvialGeomorph/RegionalCurve/blob/9720c1cf3fd86bfb9292a42b1a0fd45f9dcf58c6/data-raw/regional_curve_equations.csv">RegionalCurve coefficients</a> and <a href="https://github.com/FluvialGeomorph/RegionalCurve/blob/9720c1cf3fd86bfb9292a42b1a0fd45f9dcf58c6/R/RHG.R">RHG calculation</a>.</p>
+</section></main>
 <main id="hydrology" hidden>
 <small>USGS 01102000 &nbsp; / &nbsp; IPSWICH, MASSACHUSETTS</small>
 <h1>Ipswich River hydrology</h1>
@@ -240,7 +268,7 @@ $('reset').click();unitsChanged()
 <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/proj4@2.12.1/dist/proj4.js"></script>
-<script src="ipswich.js"></script><script src="hydrology.js"></script><script src="bankfull.js?v=06"></script>
+<script src="ipswich.js"></script><script src="hydrology.js?v=07"></script><script src="bankfull.js?v=06"></script>
 <script src="profiles.js?v=06"></script>
 <script src="terrain.js?v=06"></script>
-<script src="map.js?v=06"></script></html>
+<script src="regional.js?v=07"></script><script src="map.js?v=07"></script></html>

@@ -3,6 +3,9 @@ library(shiny)
 sample_data <- read.csv(text = "station,elevation,proposed\n0,108,108\n6,106,106\n12,105.7,105\n16,105,103\n20,102,102\n24,100.6,101\n28,100,101\n32,100.4,101\n38,102,102\n42,105,104\n48,105.5,105.5\n55,107,107")
 ui <- fluidPage(
   titlePanel("FluvGeo Architect | Survey comparison"),
+  h4("Massachusetts regional bankfull estimates"),
+  numericInput("basin", "Upstream drainage area (square miles)", 125, min=0.6, max=329),
+  tableOutput("regional"),
   fileInput("area", "Optional study boundary GeoJSON for HydroGeoFetch", accept = c(".geojson",".json")),
   tableOutput("stations"),
   fileInput("csv", "Survey CSV in feet (optional)", accept = ".csv"),
@@ -12,6 +15,13 @@ ui <- fluidPage(
   p("Sample width assumes uniform spacing. The integrated result clips each segment at the waterline.")
 )
 server <- function(input, output, session) {
+  output$regional <- renderTable({
+    validate(need(requireNamespace("RegionalCurve", quietly=TRUE), "The Shiny host needs RegionalCurve."),
+             need(isTRUE(input$basin>=0.6 && input$basin<=329), "Outside the Massachusetts area range."))
+    dims <- c("width","depth","area","discharge")
+    data.frame(Dimension=dims, Unit=c("ft","ft","ft²","ft³/s"),
+      Estimate=RegionalCurve::RHG(region=rep("MA",4), drainageArea=rep(input$basin,4), dimensionType=dims))
+  })
   output$stations <- renderTable({
     req(input$area)
     validate(need(requireNamespace("hydrogeofetch", quietly=TRUE) && requireNamespace("sf", quietly=TRUE),
