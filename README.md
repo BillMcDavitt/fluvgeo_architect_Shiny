@@ -2,6 +2,16 @@
 
 [Open the workbench](https://billmcdavitt.github.io/fluvgeo_architect_Shiny/)
 
+## Version 0.2
+
+Start at Harpers Ferry or enter an address or decimal latitude, longitude. Switch between streets, imagery and USGS topo. At zoom 13 or closer, click a blue flowline or select it in the list. The orange reach stays selected as you pan. Choose None to remove it.
+
+Draw a rectangle by dragging, or click polygon corners and close on the first vertex. Edit handles change the approximate area. Export before reloading. Import accepts a WGS84 GeoJSON polygon without holes and/or one LineString or MultiLineString, up to 2 MB. Drawing a new boundary replaces the old one. Reach selection exports the entire segment, without clipping to the boundary. The survey is independent of the map.
+
+Leaflet and Leaflet.draw load from unpkg. Map requests share the visible extent with providers. Address searches use OpenStreetMap Nominatim. Streams use [USGS NHD via Esri](https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/USA_Detailed_Streams/FeatureServer/0) with a [USGS fallback](https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/6), up to 400 features per view.
+
+Select Cross sections for survey analysis. Slider increments use 0.1 through 10 units of relief, 0.5 above 10 through 50, and 1 above 50. Sections below 0.5 use finer steps. These thresholds use the selected input units.
+
 Move the water elevation slider on the synthetic survey, select Cut & fill, then export results. The public app runs entirely in the browser. No installer or account is needed. GitHub Pages publishes index.html from main.
 
 ## Use a survey
