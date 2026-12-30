@@ -134,3 +134,19 @@ assert(recentReading(report11.stage,now11))
 assert(!recentReading(report11.flow,now11))
 assert.equal(ipswichLatest({features:[obs11(null),obs11('Ice'),obs11(''),obs11(-999999),obs11(7,{unit_of_measure:'m'}),obs11(6,{monitoring_location_id:'other'}),obs11(8,{time:'2027-01-01T00:00Z'})]},now11).stage,null)
 console.log('Live record selection, units, timing, station and missing values passed')
+
+const nextFloodFrame=new Function(require('fs').readFileSync('rem.js','utf8')+';return nextFloodFrame')()
+const crest=stage.reduce((k,r,i)=>r[1]>stage[k][1]?i:k,0)
+assert.deepEqual(stage[crest].slice(0,2),['2024-01-14T13:45',6.57])
+assert(stage.every(([t],i)=>Date.parse(t+'Z')===Date.UTC(2024,0,1)+i*900000))
+for(const step of [1,4,12,24]){
+ const frames=[0]
+ while(frames.at(-1)<stage.length-1){
+  const i=frames.at(-1),j=nextFloodFrame(i,step,crest,stage.length-1)
+  assert(j>i&&j<=i+step)
+  frames.push(j)
+ }
+ assert(frames.includes(crest))
+ assert.equal(frames.at(-1),2975)
+}
+console.log('January event continuity, peak inclusion and all playback speeds passed')

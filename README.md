@@ -2,6 +2,12 @@
 
 [Open the workbench](https://billmcdavitt.github.io/fluvgeo_architect_Shiny/)
 
+## Version 1.2 · January 2024 flood playback
+
+For the Ipswich example choose **Study area → Get terrain**. Review the assumed zero, enable **Link slider** and choose **View flood hydrograph**. Press **Play flood** to animate the blue inundation overlay. Click or drag on the graph, jump to the monthly peak, or use arrow keys on the time slider. The PNG captures the current mapped frame and its UTC time.
+
+The hydrograph uses 2,976 stored USGS 01102000 gage heights at 15-minute intervals. Playback advances by 15 minutes, 1 hour, 3 hours (default) or 6 hours per frame, always including the monthly peak and last reading. Each frame recalculates the footprint from observed stage and the assumed zero. The mapped extent is modeled, with no hydraulic routing or floodplain storage between frames. The rating estimate uses a later curve. Manual edits and live refresh stop playback.
+
 ## Version 1.1 · Latest USGS observations
 
 Open **Study area → Get terrain → Relative elevation & inundation**. Review the assumed zero, check **Link slider**, then choose **Get latest USGS data & map**. Repeat to refresh. The browser requests [latest continuous observations](https://api.waterdata.usgs.gov/ogcapi/v0/collections/latest-continuous/items?f=json&monitoring_location_id=USGS-01102000&limit=100) for USGS-01102000. No key or installation is needed. USGS service limits and outages may interrupt refresh.

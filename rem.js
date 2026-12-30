@@ -71,6 +71,9 @@ function ipswichLatest(data,now=Date.now()){
  return out
 }
 function recentReading(r,now=Date.now()){return !!r&&now-r.time<=7200000}
+function nextFloodFrame(i,step,peak,last){
+ return Math.min(i+step,i<peak?peak:last)
+}
 function initREM(){
  const canvas=$('remMap'),ctx=canvas.getContext('2d'),slider=$('remLevel')
  const palettes=[
@@ -91,7 +94,83 @@ function initREM(){
  const refresh=$('liveMap'),status=$('liveStatus'),report=$('liveReport')
  let request,latest,mapped=false
  const utc=t=>new Date(t).toISOString().slice(0,16).replace('T',' ')+' UTC'
- function detach(reset=false){
+ const time=$('eventTime'),play=$('eventPlay'),plot=$('eventPlot'),last=records.length-1
+ time.max=last
+ const minimum=Math.min(...records.map(r=>r[1])),maximum=records[peak][1]
+ let timer=null,eventIndex=null
+ function pause(){
+  clearInterval(timer);timer=null;play.textContent='Play flood'
+ }
+ function chart(){
+  if(!link.checked||!g)return
+  const width=plot.clientWidth
+  if(!width)return
+  const ratio=window.devicePixelRatio||1
+  plot.width=width*ratio;plot.height=160*ratio
+  const c=plot.getContext('2d')
+  c.scale(ratio,ratio)
+  const x=i=>42+(width-54)*i/last,y=h=>125-96*(h-minimum)/(maximum-minimum)
+  c.font='12px system-ui';c.textAlign='right'
+  for(let j=0;j<=3;j++){
+   const h=minimum+(maximum-minimum)*j/3
+   c.fillStyle='#dce9e9';c.fillRect(42,y(h),width-54,1)
+   c.fillStyle='#34545c';c.fillText((h*scale()).toFixed(2),37,y(h)+4)
+  }
+  c.fillText(unitName(),37,14)
+  c.textAlign='center'
+  for(let day=1;day<=31;day+=width<430?10:5)c.fillText(day,x((day-1)*96),147)
+  c.beginPath()
+  records.forEach((r,i)=>c.lineTo(x(i),y(r[1])))
+  c.strokeStyle='#087368';c.lineWidth=2;c.stroke()
+  c.lineTo(x(last),126);c.lineTo(42,126);c.closePath();c.fillStyle='#c9efe980';c.fill()
+  c.fillStyle='#925010';c.fillText('Peak',x(peak),17)
+  const i=+time.value
+  c.fillStyle='#d56615';c.fillRect(x(i)-1,21,2,110)
+  c.beginPath();c.arc(x(i),y(records[i][1]),5,0,Math.PI*2);c.fill()
+ }
+ function describeFrame(){
+  if(!link.checked||!g)return
+  const [date,h]=records[+time.value]
+  const info=date.replace('T',' ')+' UTC · '+fmt(h*scale())+' '+unitName()
+  time.setAttribute('aria-valuetext',info)
+  $('eventRead').textContent=eventIndex===null?(mapped?'USGS snapshot mapped · ':'')+'Preview · '+info+' · Press play to map':info+' · '+$('remStats').textContent.split('  ·')[0]
+  chart()
+ }
+ function showFrame(i){
+  if(!link.checked||!g)return
+  obs.value=i
+  if($('remMode').value==='off')$('remMode').value='connected'
+  apply(true,true)
+ }
+ function seek(i){pause();showFrame(i)}
+ play.onclick=()=>{
+  if(timer!==null){pause();return}
+  showFrame(+time.value===last?0:+time.value)
+  play.textContent='Pause'
+  timer=setInterval(()=>{
+   if(document.hidden||!plot.clientWidth){pause();return}
+   const i=nextFloodFrame(+time.value,+$('eventStep').value,peak,last)
+   showFrame(i)
+   if(i===last)pause()
+  },140)
+ }
+ $('eventStart').onclick=()=>seek(0)
+ $('eventPeak').onclick=()=>seek(peak)
+ time.oninput=()=>seek(+time.value)
+ function pick(e){
+  const r=plot.getBoundingClientRect()
+  seek(Math.max(0,Math.min(last,Math.round((e.clientX-r.left-42)*last/(r.width-54)))))
+ }
+ plot.onpointerdown=e=>{plot.setPointerCapture(e.pointerId);pick(e)}
+ plot.onpointermove=e=>{if(plot.hasPointerCapture(e.pointerId))pick(e)}
+ $('eventJump').onclick=()=>{$('eventPanel').scrollIntoView({block:'end'});play.focus({preventScroll:true});chart()}
+ new ResizeObserver(chart).observe(plot)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+ $('remPanel').addEventListener('toggle',()=>{if(!$('remPanel').open)pause()})
+ function detach(reset=false,advance=false){
+  if(!advance)pause()
+  eventIndex=null
+  if(reset)time.value=0
   request?.abort();request=null;refresh.disabled=false;mapped=false
   status.textContent=''
   if(reset)latest=null
@@ -110,6 +189,7 @@ function initREM(){
   report.append(note)
  }
  refresh.onclick=async()=>{
+  pause()
   const controller=new AbortController()
   request=controller;refresh.disabled=true
   status.textContent='Checking USGS…'
@@ -125,7 +205,7 @@ function initREM(){
     renderLive();return
    }
    level=(data.stage.value+readGageZero())*.3048-station.base
-   mapped=true;source=''
+   eventIndex=null;mapped=true;source=''
    if($('remMode').value==='off')$('remMode').value='connected'
    status.textContent='Updated '+utc(Date.now())
    units()
@@ -145,7 +225,7 @@ function initREM(){
   if(!ok)link.checked=false
   $('linkInfo').textContent=!station?'Select a centerline within 100 m of the Ipswich gage.':!ok?'Enter a finite assumed zero in Hydrology.':
    'Nearest profile sample '+dist(station.distance)+' away · fitted elevation '+dist(station.base)+' · assumed zero '+fmt(zero*scale())+' '+unitName()+' NAVD88'
-  $('linkControls').hidden=!link.checked
+  $('eventJump').hidden=$('eventPanel').hidden=$('linkControls').hidden=!link.checked
   if(!link.checked)return
   const {stage,q}=remRating(station.base,zero,level,rating)
   $('linkResult').textContent='Stage '+fmt(stage*scale())+' '+unitName()+' · '+(q===null?'Outside rating — discharge unavailable':'Rating estimate '+fmt(q*flowScale())+' '+flowUnit())
@@ -160,14 +240,15 @@ function initREM(){
    obs.value=selected;lastUnits=unitName()
   }
  }
- function apply(observed){
+ function apply(observed,advance=false){
   const flow=kind.value==='flow',v=input.valueAsNumber
   const h=observed?records[+obs.value][1]:flow?interpolate(inverse,+(v/flowScale()).toFixed(9)):v/scale()
   if(!Number.isFinite(h)||h<2-1e-8||h>10.7+1e-8){
    $('linkError').textContent=flow?'Enter '+(.01*flowScale()).toPrecision(6)+' to '+fmt(4700*flowScale())+' '+flowUnit():'Enter '+fmt(2*scale())+' to '+fmt(10.7*scale())+' '+unitName()
    return
   }
-  detach()
+  detach(false,advance)
+  if(observed){eventIndex=+obs.value;time.value=eventIndex}
   level=(h+readGageZero())*.3048-station.base
   source=observed?'Mapped observation · '+records[+obs.value][0].replace('T',' ')+' UTC':''
   units()
@@ -175,7 +256,7 @@ function initREM(){
  $('linkApply').onclick=()=>apply(false)
  $('linkUse').onclick=()=>apply(true)
  $('reviewZero').onclick=()=>$('toHydro').click()
- link.onchange=()=>{detach(true);source='';sync()}
+ link.onchange=()=>{detach(true);source='';sync();describeFrame()}
  kind.onchange=sync
  window.addEventListener('zerochange',()=>{detach(true);link.checked=false;source='';sync()})
  function paint(){
@@ -208,6 +289,7 @@ function initREM(){
   ctx.putImageData(image,0,0)
   const area=v=>(v*g.sx*g.sy/(unitName()==='ft'?4046.8564224:10000)).toFixed(3)+(unitName()==='ft'?' ac':' ha')
   $('remStats').textContent=area(n)+' connected  ·  '+area(low-n)+' isolated  ·  '+area(low)+' total at or below level ('+(100*low/g.count).toFixed(1)+'% of mapped area)'
+  describeFrame()
  }
  function label(){
   sync()
@@ -231,7 +313,7 @@ function initREM(){
   if(!['ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].includes(e.key))return
   e.preventDefault();slider.value=level*factor()+(['ArrowUp','ArrowRight'].includes(e.key)?1:-1)*(unitName()==='ft'?.1:.05);slider.oninput()
  }
- $('remStyle').onchange=paint;$('remMode').onchange=draw
+ $('remStyle').onchange=paint;$('remMode').onchange=()=>{pause();draw()}
  window.addEventListener('displayunits',units)
  function save(blob,name){
   const link=document.createElement('a');link.download=name;link.href=URL.createObjectURL(blob);link.click()
@@ -244,7 +326,7 @@ function initREM(){
   const c=out.getContext('2d'),s=Math.min(2980/(g.w*g.sx),2040/(g.h*g.sy)),w=g.w*g.sx*s,h=g.h*g.sy*s
   c.fillStyle='#080f18';c.fillRect(0,0,3840,2160)
   c.imageSmoothingQuality='high';c.drawImage(canvas,2290-w/2,1080-h/2,w,h)
-  c.fillStyle='#90e4cd';c.font='32px sans-serif';c.fillText('R I V E R   /   1 1',115,370)
+  c.fillStyle='#90e4cd';c.font='32px sans-serif';c.fillText('R I V E R   /   1 2',115,370)
   c.fillStyle='white';c.font='94px Georgia';c.fillText($('remTitle').value.trim()||'River reach',110,535,640)
   c.font='39px sans-serif';c.fillText('Relative elevation ('+unitName()+')',115,680)
   palettes[+$('remStyle').value].forEach((color,i)=>{
@@ -263,6 +345,7 @@ function initREM(){
   if(link.checked&&m.value!=='off'){
    c.fillText('USGS 01102000 · assumed zero '+fmt(readGageZero()*scale())+' '+unitName(),115,1890,640)
    c.fillText($('linkResult').textContent,115,1940,650)
+   if(eventIndex!==null)c.fillText(source,115,1990,650)
    if(mapped){
     c.fillText('Stage · '+utc(latest.stage.time)+' · '+latest.stage.status,115,1990,650)
     c.fillText(report.children[1].textContent,115,2040,650)
