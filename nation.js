@@ -21,8 +21,8 @@ function gageLayer(map,enabled,status){
  let legend
  key.onAdd=()=>{
   legend=L.DomUtil.create('div')
-  legend.style.cssText='background:white;color:#004f3d;padding:5px 9px;border-radius:6px;box-shadow:0 1px 6px #102d3755;font:bold 13px Arial;pointer-events:none'
-  legend.innerHTML='<span class="gageKey" aria-hidden="true">▼</span> Active USGS gage'
+  legend.style.cssText='background:white;color:#0223aa;padding:5px 9px;border-radius:6px;box-shadow:0 1px 6px #102d3755;font:bold 13px Arial;pointer-events:none'
+  legend.innerHTML='<span class="gageKey" aria-hidden="true"></span> Active USGS gage'
   return legend
  }
  key.addTo(map)
@@ -43,7 +43,7 @@ function gageLayer(map,enabled,status){
     if(s.site_type_code!=='ST'||!recent.has(s.id))continue
     const {time,point:[x,y],p}=recent.get(s.id)
     const label='Active USGS gage '+s.monitoring_location_number
-    const icon=L.divIcon({className:'gagePin',html:'<span aria-hidden="true">▼</span>',iconSize:[30,30],iconAnchor:[15,15]})
+    const icon=L.divIcon({className:'gagePin',html:'<span class="gageKey" aria-hidden="true"></span>',iconSize:[30,30],iconAnchor:[15,15]})
     const el=document.createElement('div'),link=document.createElement('a')
     link.href='https://waterdata.usgs.gov/monitoring-location/'+s.id+'/'
     link.target='_blank';link.rel='noopener';link.textContent=label+' ↗'
@@ -51,7 +51,7 @@ function gageLayer(map,enabled,status){
      (p.parameter_code==='00060'?'Discharge ':'Gage height ')+p.value+' '+p.unit_of_measure+' · '+(p.approval_status||'status unknown'),
      document.createElement('br'),new Date(time).toLocaleString())
     L.marker([y,x],{icon,title:label,alt:label,zIndexOffset:800}).bindPopup(el)
-     .bindTooltip(label,{permanent:map.getZoom()>=13,direction:'top',offset:[0,-15],className:'gageTag'}).addTo(layer)
+     .bindTooltip(label,{permanent:map.getZoom()>=13,direction:'top',offset:[0,-10],className:'gageTag'}).addTo(layer)
    }
    status.textContent=layer.getLayers().length+' recently reporting streamgages in view.'+
     (data.features.length>=1000||data.links?.some(l=>l.rel==='next')?' Partial results. Zoom in.':'')

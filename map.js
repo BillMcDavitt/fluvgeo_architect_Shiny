@@ -154,7 +154,7 @@ function initMap(){
  if(!resetLocation())return
  if(!code)marker=L.marker(point).addTo(map)
  else marker=L.circleMarker(point,{radius:18,fill:false,interactive:false,color:'#805324'}).addTo(map)
- map.setView(point,15);say(name?'USGS '+code[1]+' · '+name+' · See green symbol for recent reporting.':'')
+ map.setView(point,15);say(name?'USGS '+code[1]+' · '+name+' · See blue-and-white quartered circle for recent reporting.':'')
  }catch{say('Search failed. Check the location or USGS number. Enter latitude, longitude instead.')}
  finally{setTimeout(()=>$('find').disabled=false,1100)}
  }
