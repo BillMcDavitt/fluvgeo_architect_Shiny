@@ -2,6 +2,12 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FluvGeo Architect · River workbench</title>
 <style>
+#atlas.pickingReach,#atlas.pickingReach .leaflet-interactive{cursor:crosshair}
+#atlas.pickingReach .leaflet-marker-pane,#atlas.pickingReach .leaflet-marker-icon{pointer-events:none}
+#atlas .reachPin{background:#a94100;color:white;border:2px solid white;border-radius:50%;text-align:center;font:bold 14px/20px system-ui;box-shadow:0 1px 5px #0007;pointer-events:none}
+.pickHint:not([hidden]){position:absolute;bottom:32px;left:50%;transform:translateX(-50%);z-index:900;width:max-content;max-width:88%;text-align:center;background:#10383d;color:white;padding:8px 14px;border-radius:8px;pointer-events:none;font-weight:bold}
+#trace[aria-pressed=true]{color:white;background:#a94100}
+
 #mapview aside h2{font-size:17px;margin:16px 0 8px}#mapview aside details{margin:14px 0}#mapview summary{cursor:pointer;font-weight:bold;color:#075a4e}
 #femaKey:not([hidden]){display:flex;gap:4px 15px;flex-wrap:wrap;font-size:12px;margin:6px 0}#femaKey img{vertical-align:middle}
 #mapview #methodNote,#femaStatus{font-size:13px}#mapview #makeBuffer{background:#075a4e;color:white}#mapview button:disabled{opacity:.55}
@@ -379,4 +385,4 @@ $('reset').click();unitsChanged()
 <script src="ipswich.js"></script><script src="hydrology.js?v=10"></script><script src="bankfull.js?v=08"></script>
 <script src="rem.js?v=14"></script><script src="profiles.js?v=14c"></script>
 <script src="terrain.js?v=151"></script>
-<script src="regional.js?v=07"></script><script src="sensitivity.js?v=08"></script><script src="nation.js?v=15b"></script><script src="valley.js?v=151"></script><script src="map.js?v=151"></script><script defer src="https://cdn.jsdelivr.net/npm/@turf/turf@7.2.0/turf.min.js"></script></html>
+<script src="regional.js?v=07"></script><script src="sensitivity.js?v=08"></script><script src="nation.js?v=15b"></script><script src="valley.js?v=151"></script><script src="map.js?v=151p"></script><script defer src="https://cdn.jsdelivr.net/npm/@turf/turf@7.2.0/turf.min.js"></script></html>

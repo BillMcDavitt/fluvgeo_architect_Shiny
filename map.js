@@ -64,6 +64,19 @@ function initMap(){
  gageLayer(map,$('activeGages'),$('gageStatus'))
  const routeMsg=t=>$('routeStatus').textContent=t
  let tracing=false,origin,firstPin,job,history=[]
+ const endpoints=L.layerGroup().addTo(map)
+ const hint=L.DomUtil.create('div','pickHint',map.getContainer())
+ hint.hidden=true
+ function promptPoint(msg){
+  hint.textContent=msg||(map.getZoom()<13?'Zoom in to level 13 to see streams':origin?'2 · Click downstream near a blue line':'1 · Click upstream near a blue line')
+  routeMsg(hint.textContent)
+ }
+ function pin(p,num){
+  const label=num===1?'Upstream':'Downstream'
+  return L.marker([p[1],p[0]],{interactive:false,keyboard:false,zIndexOffset:1200,
+   icon:L.divIcon({className:'reachPin',html:String(num),iconSize:[24,24],iconAnchor:[12,12]})})
+   .bindTooltip(label,{permanent:true,direction:'top',offset:[0,-12]})
+ }
  const guides=L.layerGroup().addTo(map)
  function cancelEstimate(){job?.abort();job=null}
  function showMethod(){
@@ -102,6 +115,8 @@ function initMap(){
  function auto(){if($('boundMode').value==='auto')estimate();else routeMsg('Check the orange line, then choose Buffer reach.')}
 
  function endTrace(){
+  hint.hidden=true;map.getContainer().classList.remove('pickingReach')
+  $('trace').setAttribute('aria-pressed','false')
   history=[];tracing=false;origin=null;firstPin?.remove();firstPin=null;$('trace').textContent='Pick two points'
  }
  function resetLocation(){
@@ -114,20 +129,48 @@ function initMap(){
  $('trace').onclick=()=>{
   if(tracing){endTrace();routeMsg('Trace cancelled.');return}
   stop()
-  if(!$('streams').checked||map.getZoom()<13)return routeMsg('Show the stream network and zoom to level 13 or closer.')
-  tracing=true;$('trace').textContent='Cancel trace';routeMsg('Click a blue line at the upstream end, then at the downstream end. Pan along the reach if needed.')
+  if(!$('streams').checked){$('streams').checked=true;refresh()}
+  examplePending=false;tracing=true;$('trace').textContent='Cancel trace'
+  $('trace').setAttribute('aria-pressed','true')
+  map.getContainer().classList.add('pickingReach')
+  hint.hidden=false;promptPoint()
+  if(map.getZoom()<13&&map.getZoom()>=9)map.setZoom(13)
+  if(map.getContainer().getBoundingClientRect().top>innerHeight*.7)map.getContainer().scrollIntoView({block:'center'})
  }
- function pick(f,e,idx){
+ map.on('click',e=>{
+  if(tracing)pick(null,e)
+ })
+ document.addEventListener('keydown',e=>{if(tracing&&e.key==='Escape')$('trace').click()})
+ function nearest(f,latlng){
+  const p=map.latLngToLayerPoint(latlng)
+  let best=null,distance=22
+  function visit(l){
+   if(l.eachLayer)return l.eachLayer(visit)
+   if(f&&l.feature!==f)return
+   const q=l.closestLayerPoint?.(p)
+   if(q&&q.distance<=distance){
+    const ll=map.layerPointToLatLng(q)
+    best={feature:l.feature,point:[ll.lng,ll.lat]};distance=q.distance
+   }
+  }
+  streams.eachLayer(visit)
+  return best
+ }
+ function pick(f,e){
   if(tool)return
   if(!tracing){$('trace').click();examplePending=false}
   if(!tracing)return
-  const hit={feature:f,point:[e.latlng.lng,e.latlng.lat]}
-  if(!origin){origin=hit;firstPin=L.circleMarker(e.latlng,{interactive:false,radius:6,color:'#a94100'}).addTo(map);routeMsg('Now click the downstream end on a blue line.');return}
+  if(map.getZoom()<13)return promptPoint()
+  const hit=nearest(f,e.latlng)
+  if(!hit)return promptPoint(!streams.getLayers().length?$('flow').textContent:'Move closer to a blue stream to place point '+(origin?2:1)+'.')
+  f=hit.feature
+  if(!origin){origin=hit;firstPin=pin(hit.point,1).addTo(map);promptPoint();return}
   const lines=[...new Set([...history,...features.filter(g=>g!==selected),origin.feature,f])]
   const path=traceReach(lines,origin,hit)
+  if(!path)return promptPoint('No connected route. Try another downstream point or cancel and draw the reach.')
   endTrace()
-  if(!path)return routeMsg('No connected route in this view. Try a shorter reach or draw it manually.')
   choose({type:'Feature',properties:{NAME:'Traced reach'},geometry:{type:'LineString',coordinates:path}})
+  pin(path[0],1).addTo(endpoints);pin(path.at(-1),2).addTo(endpoints)
   refresh();auto()
  }
  let widthM=60.96
@@ -279,7 +322,7 @@ function initMap(){
  function label(f){const p=f.properties;return (p.NAME||p.GNIS_NAME||p.gnis_name||'Unnamed flowline')+' '+(p.OBJECTID||p.objectid||'')}
  function choose(f){
  if(tool)return
- cancelEstimate();endTrace();examplePending=false;selected=f;profiles?.reach(f);highlight.clearLayers()
+ cancelEstimate();endTrace();endpoints.clearLayers();examplePending=false;selected=f;profiles?.reach(f);highlight.clearLayers()
  if(f)L.geoJSON(f,{style:{weight:6,color:'#ee690d'},interactive:false}).addTo(highlight)
  $('selected').textContent=f?label(f):''
  $('choices').value=String(features.indexOf(f))
@@ -288,6 +331,8 @@ function initMap(){
  let features=[]
  $('choices').onchange=()=>{choose(features[+$('choices').value]);if(selected)auto()}
  function refresh(){
+ if(tracing&&!$('streams').checked){endTrace();routeMsg('Stream network hidden.')}
+ if(tracing)promptPoint()
  if(tracing&&origin){
   history.push(...features.filter(f=>f!==selected))
   if(!$('streams').checked||history.length>4000){endTrace();routeMsg('Trace stopped. Show streams and select a shorter reach.')}
@@ -318,7 +363,7 @@ function initMap(){
  if(!['LineString','MultiLineString'].includes(f.geometry?.type))continue
  const idx=features.push(f)-1
  $('choices').add(new Option(label(f),String(idx)))
- L.geoJSON(f,{style:{weight:4,color:'#1274d3'},onEachFeature:(_,l)=>l.on('click',e=>pick(f,e,idx))}).addTo(streams)
+ L.geoJSON(f,{style:{weight:4,color:'#1274d3',bubblingMouseEvents:false},onEachFeature:(_,l)=>l.on('click',e=>pick(f,e))}).addTo(streams)
  }
  if(examplePending&&!tool){
  const match=features.find(f=>f?.properties?.OBJECTID===2015332&&f.properties.NAME==='Ipswich River')
