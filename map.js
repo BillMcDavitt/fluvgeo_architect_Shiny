@@ -14,7 +14,7 @@ if(!window.L||!L.Draw)$('notice').textContent='Map libraries unavailable. Check 
 else initMap()
 function initMap(){
  const home=[42.659817,-70.893661]
- const map=atlas=L.map('atlas',{maxZoom:19,minZoom:3}).setView(home,16)
+ const map=atlas=L.map('atlas',{maxZoom:19,minZoom:3}).fitBounds([[24.4,-125],[49.5,-66.8]])
  let scale
  function scaleBar(){
  scale?.remove();scale=L.control.scale({metric:unitName()==='m',imperial:unitName()==='ft'}).addTo(map)
@@ -32,7 +32,7 @@ function initMap(){
  for(const layer of layers)layer.on('tileerror',()=>{if(layer===base)say('Some map tiles failed. Try another basemap or zoom out.')})
  const profiles=window.initProfiles?.(map)
  const terrain=initTerrain(map,d=>profiles?.terrain(d))
- let examplePending=true,drawingLine=false
+ let examplePending=false,drawingLine=false
  const stations=L.layerGroup().addTo(map)
  let queryId=0,previousRing
  $('gages').onclick=async()=>{
@@ -54,18 +54,66 @@ function initMap(){
  link.href='https://waterdata.usgs.gov/monitoring-location/'+p.id+'/'
  link.target='_blank';link.rel='noopener';link.textContent=p.id
  link.title=p.monitoring_location_name;sites.append(' ',link);n++
- if(p.id!=='USGS-01102000')L.circleMarker([y,x],{color:'white',fillColor:'#803995',fillOpacity:1,radius:7}).bindTooltip(p.id).addTo(stations)
+ L.circleMarker([y,x],{color:'white',fillColor:'#803995',fillOpacity:1,radius:7}).bindTooltip(p.id).addTo(stations)
  }
  if(!n)sites.textContent='No stream sites in returned records.'
  if(data.features.length>=100)sites.append(' First 100 records only.')
  }catch{if(id===queryId)sites.textContent='USGS station search unavailable. Please retry.'}
  }
- L.circleMarker(home,{color:'white',fillColor:'#b33e12',fillOpacity:1,weight:3,radius:9}).addTo(map).bindTooltip('USGS 01102000',{permanent:true,direction:'top',offset:[0,-9]}).bindPopup('Ipswich River near Ipswich, MA • USGS 01102000')
+ gageLayer(map,$('activeGages'),$('gageStatus'))
+ const routeMsg=t=>$('routeStatus').textContent=t
+ let tracing=false,origin,firstPin
+ function endTrace(){
+  tracing=false;origin=null;firstPin?.remove();firstPin=null;$('trace').textContent='Trace reach'
+ }
+ function resetLocation(){
+  if((boundary||selected)&&!confirm('Clear the current reach and boundary to move to another location? Export first to save your work.'))return false
+  stop();choose(null);marker?.remove();boundary?.remove();boundary=null;update();refresh();say('');routeMsg('Select a stream or draw a centerline.')
+  return true
+ }
+ $('usa').onclick=()=>{if(resetLocation())map.fitBounds([[24.4,-125],[49.5,-66.8]])}
+ $('sketch').onclick=()=>$('drawLine').click()
+ $('trace').onclick=()=>{
+  if(tracing){endTrace();routeMsg('Trace cancelled.');return}
+  stop()
+  if(!$('streams').checked||map.getZoom()<13)return routeMsg('Show the stream network and zoom to level 13 or closer.')
+  tracing=true;$('trace').textContent='Cancel trace';routeMsg('Click a blue line at the upstream end, then at the downstream end. Keep both points in view.')
+ }
+ function pick(f,e,idx){
+  if(tool)return
+  if(!tracing){choose(f);$('choices').value=String(idx);return}
+  const hit={feature:f,point:[e.latlng.lng,e.latlng.lat]}
+  if(!origin){origin=hit;firstPin=L.circleMarker(e.latlng,{interactive:false,radius:6,color:'#a94100'}).addTo(map);routeMsg('Now click the downstream end on a blue line.');return}
+  const lines=features.filter(g=>g!==selected||g===origin.feature||g===f)
+  const path=traceReach(lines,origin,hit)
+  endTrace()
+  if(!path)return routeMsg('No connected route in this view. Try a shorter reach or draw it manually.')
+  choose({type:'Feature',properties:{NAME:'Traced reach'},geometry:{type:'LineString',coordinates:path}})
+  refresh();routeMsg('Shortest connected route highlighted. Check direction and tributaries before buffering.')
+ }
+ let widthM=60.96
+ function showWidth(){$('bufferUnit').textContent=unitName();$('bufferWidth').value=+(widthM/(unitName()==='ft'?.3048:1)).toFixed(2)}
+ showWidth();window.addEventListener('displayunits',showWidth)
+ $('bufferWidth').oninput=()=>{widthM=+$('bufferWidth').value*(unitName()==='ft'?.3048:1)}
+ $('makeBuffer').onclick=()=>{
+  if(!selected||!Number.isFinite(widthM)||widthM<1||widthM>5000)return routeMsg('Use a width from 1 to 5,000 m (3.29 to 16,404 ft).')
+  if(!window.turf)return routeMsg('Buffer tool unavailable. Reload or draw a polygon.')
+  try{
+   const shape=turf.buffer(selected,widthM,{units:'meters',steps:8})
+   if(shape?.geometry.type!=='Polygon')return routeMsg('Choose one connected line or draw a single reach.')
+   const outer=shape.geometry.coordinates[0]
+   if(outer.length>10000)return routeMsg('Too many vertices. Select a shorter reach.')
+   if(boundary&&!confirm('Replace the study boundary with this corridor?'))return
+   const poly=L.polygon(outer.slice(0,-1).map(([x,y])=>[y,x]),style)
+   replace(poly);map.fitBounds(poly.getBounds(),{padding:[20,20]})
+   routeMsg('Corridor created including enclosed areas. Select Get terrain or export GeoJSON.')
+  }catch{routeMsg('Cannot buffer this reach. Try a shorter continuous line.')}
+ }
  $('home').onclick=()=>{
  if(boundary&&!confirm('Replace the current boundary with the Ipswich example?'))return
  marker?.remove();stop();choose(null);map.setView(home,16)
  replace(L.polygon([[42.6613,-70.8975],[42.6616,-70.8925],[42.6602,-70.8898],[42.6582,-70.8908],[42.6579,-70.8965]],style))
- examplePending=true;map.fitBounds(boundary.getBounds(),{padding:[28,28]})
+ boundary.example=true;update();examplePending=true;map.fitBounds(boundary.getBounds(),{padding:[28,28]})
  }
  $('corridor').onclick=async()=>{
  if(boundary&&!confirm('Replace the current study area with the US 1 to County Street corridor?'))return
@@ -90,18 +138,29 @@ function initMap(){
  let point=q.split(/[,\s]+/).map(Number)
  $('find').disabled=true
  try{
- if(!/^[\d.,+\s-]+$/.test(q)){
- const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q)
+ const code=q.match(/^(?:USGS[- ]?)?(\d{8,15})$/i)
+ let name
+ if(code){
+ const site=await usgsQuery('monitoring-locations/items/USGS-'+code[1],{},AbortSignal.timeout(12000))
+ point=site.geometry.coordinates.slice(0,2).reverse();name=site.properties.monitoring_location_name
+ }else if(!/^[\d.,+\s-]+$/.test(q)){
+ const url='https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=us&viewbox=-125,50,-66,24&bounded=1&limit=1&q='+encodeURIComponent(q)
  const [result]=await (await fetch(url,{signal:AbortSignal.timeout(12000)})).json()
  if(!result)return say('No match. Try a more specific address.')
  point=[+result.lat,+result.lon]
  }
  if(point.length!==2||!point.every(Number.isFinite)||Math.abs(point[0])>85||Math.abs(point[1])>180)return say('Use latitude, longitude in decimal degrees.')
- marker?.remove();marker=L.marker(point).addTo(map);map.setView(point,15);say('')
- }catch{say('Address search unavailable. Enter latitude, longitude instead.')}
+ if(point[0]<24||point[0]>50||point[1]<-125||point[1]>-66)return say('Search within the lower 48 states.')
+ if(!resetLocation())return
+ if(!code)marker=L.marker(point).addTo(map)
+ else marker=L.circleMarker(point,{radius:18,fill:false,interactive:false,color:'#805324'}).addTo(map)
+ map.setView(point,15);say(name?'USGS '+code[1]+' · '+name+' · See green symbol for recent reporting.':'')
+ }catch{say('Search failed. Check the location or USGS number. Enter latitude, longitude instead.')}
  finally{setTimeout(()=>$('find').disabled=false,1100)}
  }
  function update(){
+ $('makeBuffer').disabled=!selected||!!tool||!!boundary?.editing?.enabled()
+ $('ipswichRef').hidden=!boundary?.corridor&&!boundary?.example
  const signature=JSON.stringify(boundary?.getLatLngs())
  if(previousRing!==signature){queryId++;stations.clearLayers();$('sites').textContent='';previousRing=signature}
  $('gages').disabled=!boundary||!!tool||!!boundary?.editing?.enabled()
@@ -114,6 +173,7 @@ function initMap(){
  $('readout').textContent=boundary?(unitName()==='m'?(area/10000).toFixed(3)+' ha (approx.)':(area/4046.85642).toFixed(3)+' acres (approx.)'):'No boundary yet'
  }
  function stop(){
+ endTrace()
  tool?.disable();tool=null
  boundary?.editing.disable()
  $('edit').textContent='Edit'
@@ -178,7 +238,7 @@ function initMap(){
  function label(f){const p=f.properties;return (p.NAME||p.GNIS_NAME||p.gnis_name||'Unnamed flowline')+' '+(p.OBJECTID||p.objectid||'')}
  function choose(f){
  if(tool)return
- examplePending=false;selected=f;profiles?.reach(f);highlight.clearLayers()
+ endTrace();examplePending=false;selected=f;profiles?.reach(f);highlight.clearLayers()
  if(f)L.geoJSON(f,{style:{weight:6,color:'#ee690d'},interactive:false}).addTo(highlight)
  $('selected').textContent=f?label(f):''
  $('choices').value=String(features.indexOf(f))
@@ -187,6 +247,7 @@ function initMap(){
  let features=[]
  $('choices').onchange=()=>choose(features[+$('choices').value])
  function refresh(){
+ if(tracing){endTrace();routeMsg("Map view changed. Start a new trace with both ends in view.")}
  clearTimeout(timer);request?.abort();streams.clearLayers()
  features=selected?[selected]:[]
  $('choices').replaceChildren(new Option('None','-1'))
@@ -213,7 +274,7 @@ function initMap(){
  if(!f.geometry)continue
  const idx=features.push(f)-1
  $('choices').add(new Option(label(f),String(idx)))
- L.geoJSON(f,{style:{weight:4,color:'#1274d3'},onEachFeature:(_,l)=>l.on('click',()=>{if(!tool){choose(f);$('choices').value=String(idx)}})}).addTo(streams)
+ L.geoJSON(f,{style:{weight:4,color:'#1274d3'},onEachFeature:(_,l)=>l.on('click',e=>pick(f,e,idx))}).addTo(streams)
  }
  if(examplePending&&!tool){
  const match=features.find(f=>f?.properties?.OBJECTID===2015332&&f.properties.NAME==='Ipswich River')
@@ -224,7 +285,7 @@ function initMap(){
  }catch{if(!ctrl.signal.aborted)$('flow').textContent='USGS unavailable. Pan to retry or import a reach.'}
  },450)
  }
- $('home').click()
+ update()
  map.on('moveend',refresh);$('streams').onchange=refresh;refresh()
  $('exportGeo').onclick=()=>{
  const list=[]

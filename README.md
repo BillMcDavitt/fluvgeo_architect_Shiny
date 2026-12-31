@@ -2,6 +2,18 @@
 
 [Open the workbench](https://billmcdavitt.github.io/fluvgeo_architect_Shiny/)
 
+## Version 1.5 | Lower 48 study areas
+
+Search for a river and state, address, decimal latitude and longitude or USGS station number. Use **Lower 48 overview** to start over. Export your selection first. Place search uses the US bounding box and returns the first match. Check the map before proceeding.
+
+At zoom 9 or closer, green triangle symbols identify USGS stream sites reporting a numeric discharge or gage height in the last 48 hours via [latest continuous observations](https://api.waterdata.usgs.gov/ogcapi/v0/collections/latest-continuous). A delayed sensor can disappear. This is a recent-reporting indicator, not a formal determination of operating status. Purple circles in boundary searches include historical records. Map extent and search terms are sent to the corresponding data providers.
+
+At zoom 13 or closer, select a single blue line or choose **Trace reach** then click the upstream and downstream points in the same view. This selects a shortest connected path on the loaded network using shared vertices. It does not infer flow direction or resolve braided channels automatically. Inspect the route or draw/import a line. Set the per-side width, then **Buffer reach** (Turf 7.2.0). The exterior polygon includes enclosed islands. Draw or import a boundary instead for irregular floodplains. Export the boundary and selected line together as GeoJSON.
+
+The default terrain resolution is approximately 10 m. Single-tile and size limits remain. Hydrology, gage-linked inundation and event playback retain their Ipswich data. Selecting a gage changes map location only. Regional equations still require local applicability checks.
+
+[Preserved Version 1.4 source](https://github.com/BillMcDavitt/fluvgeo_architect_Shiny/tree/archive-v1.4)
+
 ## Version 1.4 review and terrain example
 
 [Repository comparison](REVIEW.md) · [Ipswich corridor data and methods](CORRIDOR.md)
