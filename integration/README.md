@@ -2,6 +2,14 @@
 
 This branch adds a local Docker Compose service. The public Version 1.4 site remains on main. No commercial services, keys, uploads or external hosting are configured.
 
+## Monitoring and drainage
+
+The Docker build runs `python3 drain.py ipswich-corridor.tif .` in the application directory. For local R runs, generate paths.csv there with the repository DEM one directory above. Drainage always uses the 10 m corridor, including when higher-resolution transects are loaded. Choose a minimum contributing area of at least 0.1 ha. Links point from cell center to steepest lower D8 neighbor (cardinal ties preferred). Area includes the source cell. Flats and pits terminate paths. The edge flag propagates downstream from cells touching missing terrain. The network is a local screen, without depression filling, culverts, full basin area or stream ordering.
+
+Apply a station and download Section CSV. For repeat measurements use numeric chainage, offset and elevation columns in metres. Supply the later file and optionally an earlier one. Align horizontal and vertical references first. The comparison uses piecewise-linear interpolation over shared offsets with additional points at every crossing. Gain minus loss is net cross-sectional area change in square metres, not a volume or rate. Vertical uncertainty is not modeled. No historical repeat survey is bundled.
+
+Download analysis PDF captures applied geometry, hydraulic metrics and drainage. Supplying a valid later survey adds the overlay and change summary. Avoid confidential data on the public service.
+
 ## Version 2.1 | Local hydrology and silver maple calibration
 
 Choose an Ipswich spring and screen restoration. The 20-reach download uses 2025 with no plot fit. Select Version 2.0 for the original assumptions. For non-Docker runs copy the repository's ipswich.js alongside local_cal.py. No network calls are needed for calibration.

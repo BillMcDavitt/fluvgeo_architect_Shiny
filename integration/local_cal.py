@@ -6,7 +6,10 @@ import numpy as np
 
 def records():
     fields={}
-    for line in Path(__file__).with_name("ipswich.js").read_text().splitlines():
+    snapshot=Path(__file__).with_name("ipswich.js")
+    if not snapshot.exists():
+        snapshot=snapshot.parent.parent/"ipswich.js"
+    for line in snapshot.read_text().splitlines():
         name,_,data=line.partition(":")
         if name in ("peaks","rating","daily"):
             fields[name]=json.JSONDecoder().raw_decode(data)[0]

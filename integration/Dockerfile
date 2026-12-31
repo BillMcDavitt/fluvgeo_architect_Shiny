@@ -14,7 +14,7 @@ RUN mkdir -p /opt/fluvgeo /opt/ra && \
 WORKDIR /srv/lab
 COPY ipswich.js ipswich-corridor.tif ipswich-corridor.geojson ./
 COPY integration/*.py ./
-RUN python3 terrain.py ipswich-corridor.tif ipswich-corridor.geojson /opt/ipswich
+RUN python3 drain.py ipswich-corridor.tif . && python3 terrain.py ipswich-corridor.tif ipswich-corridor.geojson /opt/ipswich
 COPY integration/*.R ./
 RUN Rscript check.R && python3 restoration.py /opt/ipswich && python3 fish.py /opt/ipswich && python3 life.py /opt/ipswich
 USER 10001:10001
