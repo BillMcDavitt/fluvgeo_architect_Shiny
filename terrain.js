@@ -1,5 +1,21 @@
 // Native 3DEP pixels, north-up grid. NoData remains distinct from sea level.
 const ND=-9999
+// Sort intersections once per row instead of testing every vertex per pixel.
+function rowMask(y,ring,left,dx,w){
+ const cuts=[],mask=new Uint8Array(w)
+ for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const [a,b]=ring[i],[c,d]=ring[j]
+  if((b>y)!==(d>y))cuts.push((c-a)*(y-b)/(d-b)+a)
+ }
+ cuts.sort((a,b)=>a-b)
+ let k=0
+ for(let i=0;i<w;i++){
+  const x=left+(i+.5)*dx
+  while(k<cuts.length&&cuts[k]<=x)k++
+  mask[i]=k%2
+ }
+ return mask
+}
 function inside(x,y,ring){
  let on=false
  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
@@ -82,17 +98,20 @@ function initTerrain(map,notify=()=>{}){
  const x2=preset?image.getWidth():Math.ceil((Math.max(...xx)-ox)/dx),y2=preset?image.getHeight():Math.ceil((oy-Math.min(...yy))/dy)
  if(x<0||y<0||x2>image.getWidth()||y2>image.getHeight())continue
  const w=x2-x,h=y2-y,left=ox+x*dx,top=oy-y*dy
- if(w*h>4000000||Math.max(w,h)>4096||!preset&&w*h*pts.length>150000000)throw Error('Reduce or simplify the boundary. Maximum 4 million cells.')
+ if(w*h>4000000||Math.max(w,h)>4096)throw Error('Reduce or simplify the boundary. Maximum 4 million cells.')
  const [z]=await image.readRasters({window:[x,y,x2,y2],samples:[0]})
  if(id!==serial)return
  let min=Infinity,max=-Infinity,count=0,holes=0
  const nodata=image.getGDALNoData()
- for(let j=0;j<h;j++)for(let k=0;k<w;k++){
+ for(let j=0;j<h;j++){
+ const mask=preset?null:rowMask(top-(j+.5)*dy,pts,left,dx,w)
+ for(let k=0;k<w;k++){
  const i=j*w+k
  if(preset&&z[i]===ND)continue
- if(!preset&&!inside(left+(k+.5)*dx,top-(j+.5)*dy,pts))z[i]=ND
+ if(!preset&&!mask[k])z[i]=ND
  else if(!Number.isFinite(z[i])||z[i]===nodata||z[i]<-12000){holes++;z[i]=ND}
  else{min=Math.min(min,z[i]);max=Math.max(max,z[i]);count++}
+ }
  }
  if(!count)continue
  dem={corridor:preset,w,h,left,top,dx,dy,epsg,z,min,max,tr,midY}

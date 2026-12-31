@@ -2,13 +2,17 @@
 
 [Open the workbench](https://billmcdavitt.github.io/fluvgeo_architect_Shiny/)
 
-## Version 1.5 | Lower 48 study areas
+## Version 1.5.1 | Lower 48 study areas
 
 Search for a river and state, address, decimal latitude and longitude or USGS station number. Use **Lower 48 overview** to start over. Export your selection first. Place search uses the US bounding box and returns the first match. Check the map before proceeding.
 
 At zoom 9 or closer, blue-and-white quartered circles identify USGS stream sites reporting a numeric discharge or gage height in the last 48 hours via [latest continuous observations](https://api.waterdata.usgs.gov/ogcapi/v0/collections/latest-continuous). A delayed sensor can disappear. This is a recent-reporting indicator, not a formal determination of operating status. Purple circles in boundary searches include historical records. Map extent and search terms are sent to the corresponding data providers.
 
-At zoom 13 or closer, select a single blue line or choose **Trace reach** then click the upstream and downstream points in the same view. This selects a shortest connected path on the loaded network using shared vertices. It does not infer flow direction or resolve braided channels automatically. Inspect the route or draw/import a line. Set the per-side width, then **Buffer reach** (Turf 7.2.0). The exterior polygon includes enclosed islands. Draw or import a boundary instead for irregular floodplains. Export the boundary and selected line together as GeoJSON.
+At zoom 13 or closer click the upstream and downstream positions on blue lines. Pan along longer reaches, allowing segments to load. Routing uses shared vertices on loaded lines and the shortest connecting path. It cannot infer direction or reliably resolve braids. Check the orange reach. Draw a reach or select a single segment as an alternative.
+
+**Adapt to valley terrain** automatically requests a USGS [3DEP elevation image](https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer) for the reach plus a margin. Estimate boundary also works on imported continuous lines or the optional Ipswich corridor. The screening model supports 10 m to 40 km reaches. Roughly every 60 m (up to 461 sections), it estimates local slope over a window extending about 250 m in each direction. It scans each side separately until three consecutive samples rise more than 1.5 + 2.5 / (1 + absolute slope / 0.003) metres above the local median centerline elevation. Broad low ground within 0.5 m of that elevation increases the margin on both sides. This is a proxy, not measured bankfull channel width. Five-section median widths are limited to 50–1,000 m per side. Overlapping rounded strips form the outer boundary, including enclosed islands. Rose sections reached missing terrain or a width limit. The DEM may show water, roads and bridges. Check for omitted floodplain or neighboring valleys. These are adjustable study boundaries, not flood predictions. Edit, draw a polygon or choose Fixed width to override. Select Get terrain for analysis after reviewing the boundary.
+
+**FEMA flood zones (NFHL)** displays FEMA's [Flood Hazard Zones layer 28](https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28) at zoom 13 and closer with its published legend. The service receives the visible tile locations. No FEMA geometry is incorporated into the terrain calculation or exported polygon. Use the [Map Service Center](https://msc.fema.gov/portal/home) to confirm coverage and effective mapping.
 
 The default terrain resolution is approximately 10 m. Single-tile and size limits remain. Hydrology, gage-linked inundation and event playback retain their Ipswich data. Selecting a gage changes map location only. Regional equations still require local applicability checks.
 
@@ -132,13 +136,13 @@ The example polygon covers approximately 20 ha around [USGS 01102000](https://wa
 2. Switch between shaded elevation, plain elevation, hillshade and hidden. The hillshade uses northwest lighting at 45 degrees. The map preview approximates reprojection using three corners. Keep the GeoTIFF for GIS analysis.
 3. **GeoTIFF ↓** exports original Float32 elevation values in metres, with the source horizontal EPSG code and grid. Cell centres outside the polygon and missing cells are −9999. Display settings do not change exported data. Verify vertical datum against source metadata before combining with surveys. Terrain does not measure submerged channel bathymetry or gage stage.
 
-Limits include one covering tile, 4 million cells, 4096 per dimension and a complexity cap for detailed polygons. For larger sites simplify or split the boundary or use ~10 m. Changing the boundary or resolution clears the result. Tile and site requests share the area extent with public providers.
+Limits include one covering tile, 4 million cells and 4096 pixels per dimension. For larger sites simplify or split the boundary or use ~10 m. Changing the boundary or resolution clears the result. Tile and site requests share the area extent with public providers.
 
 **Find USGS stream sites** adapts [HydroGeoFetch get_nwis](https://github.com/DOI-USGS/hydrogeofetch/blob/HEAD/R/get_hydro.R) bounding-box lookup to the USGS Water Data API and filters up to 100 returned stream sites by polygon. Sites may be historical. The optional R Shiny app calls hydrogeofetch::get_nwis directly with an exported polygon when the host has hydrogeofetch and sf installed. HydroGeoFetch does not provide the area DEM. The static site uses browser code.
 
 ## Map and survey tools
 
-Start at Ipswich or enter an address or decimal latitude, longitude. Switch between streets, imagery and USGS topo. At zoom 13 or closer, click a blue flowline or select it in the list. The orange reach stays selected as you pan. Choose None to remove it.
+Open Ipswich examples or enter an address or decimal latitude, longitude. Switch between streets, imagery and USGS topo. At zoom 13 or closer, click two points on the blue network or select a segment in the list. The orange reach stays selected as you pan. Choose None to remove it.
 
 Draw a rectangle by dragging, or click polygon corners and close on the first vertex. Edit handles change the approximate area. Export before reloading. Import accepts a WGS84 GeoJSON polygon without holes and/or one LineString or MultiLineString, up to 2 MB. Drawing a new boundary replaces the old one. Reach selection exports the entire segment, without clipping to the boundary. The survey is independent of the map.
 

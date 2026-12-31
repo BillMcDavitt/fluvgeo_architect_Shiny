@@ -203,3 +203,25 @@ console.log('Corridor endpoints, boundary closure and terrain asset passed')
  assert.equal(sites.get('USGS-1').time,now-3600000)
  console.log('Connected, reversed, disconnected reaches and USGS activity filters passed')
 }
+
+{
+ const {valleyWidths}=new Function(require('fs').readFileSync('valley.js','utf8')+';return {valleyWidths}')()
+ const bank=(low,high=6)=>Array.from({length:100},(_,i)=>i<low?0:high)
+ const [left,right]=valleyWidths([bank(8),bank(35)],.002,10)
+ assert(left.width<right.width)
+ const shelf=[bank(4,3),bank(4,3)]
+ assert(valleyWidths(shelf,.0001,10)[0].width>valleyWidths(shelf,.03,10)[0].width)
+ assert.equal(valleyWidths([bank(100),bank(100)],0,10)[0].width,1000)
+ assert(valleyWidths([[NaN],bank(10)],0,10)[0].missing)
+ console.log('Asymmetric valley, slope response, extent limit and missing terrain checks passed')
+}
+
+{
+ const {rowMask}=new Function(require('fs').readFileSync('terrain.js','utf8')+';return {rowMask}')()
+ const ring=[[0,0],[6,0],[6,5],[4,2],[3,5],[1,5],[0,0]]
+ for(let j=-2;j<=12;j++){
+  const mask=rowMask(j/2,ring,-1,.5,18)
+  mask.forEach((v,i)=>assert.equal(Boolean(v),inside(-1+(i+.5)*.5,j/2,ring)))
+ }
+ console.log('Scanline clipping matches point tests for concave boundaries')
+}

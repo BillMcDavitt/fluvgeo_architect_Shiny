@@ -2,6 +2,10 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FluvGeo Architect · River workbench</title>
 <style>
+#mapview aside h2{font-size:17px;margin:16px 0 8px}#mapview aside details{margin:14px 0}#mapview summary{cursor:pointer;font-weight:bold;color:#075a4e}
+#femaKey:not([hidden]){display:flex;gap:4px 15px;flex-wrap:wrap;font-size:12px;margin:6px 0}#femaKey img{vertical-align:middle}
+#mapview #methodNote,#femaStatus{font-size:13px}#mapview #makeBuffer{background:#075a4e;color:white}#mapview button:disabled{opacity:.55}
+
 *{box-sizing:border-box}body{margin:0;background:#f3f6f3;color:#163c40;font:16px/1.5 system-ui}header{background:#10383d;color:white;padding:19px 5%;display:flex;align-items:center;gap:14px}header a{margin-left:auto;color:white}main{width:min(1120px,92%);margin:32px auto}h1{font:normal clamp(32px,5vw,50px) Georgia;margin:5px 0 10px}small,summary{font-weight:600}small{letter-spacing:2px;color:#146659}button,select,input{font:inherit;accent-color:#007968;max-width:100%}button,select{border:1px solid #a5bcb8;border-radius:7px;background:white;color:inherit;padding:9px 14px;cursor:pointer}button[aria-pressed=true],#save{background:#08665d;color:white;border-color:#08665d}nav,.bar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:20px 0}section,aside{background:white;border:1px solid #d6e0da;border-radius:14px;padding:22px;min-width:0}.layout{display:grid;grid-template-columns:270px 1fr;gap:16px}input[type=range]{width:100%}input[type=number]{width:104px;padding:6px}label{display:block;font-weight:600;margin:12px 0 6px}aside,p,details{font-size:15px}summary{cursor:pointer}#stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}#stats div{background:#edf6f3;padding:13px;border-radius:8px}strong{display:block;font-size:24px;font-variant-numeric:tabular-nums}#warn,#err{color:#94370f}a{color:#096559}svg{display:block;width:100%}details{margin:18px 0}h2{margin:0;font-size:20px}#save{margin-left:auto}hr{border:0;border-top:1px solid #dae5e0;margin:22px 0}@media(max-width:760px){.layout{grid-template-columns:1fr}section,aside{padding:14px}strong{font-size:19px}header{font-size:14px}}
 .terrainBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.terrainBar label{margin:0 0 0 auto}.terrainBar input{width:88px;vertical-align:middle}#mapview .terrainBar select{width:auto}#retrieve{background:#08665d;color:white}#ramp{width:120px;height:12px;background:linear-gradient(90deg,#165879,#59ae9d,#d6d690,#b5875c,#fff6e0);border-radius:3px}#metadata{letter-spacing:0;font-weight:500}#detailsDEM{padding-bottom:10px}#progress{font-size:14px}#atlas{margin-top:8px}
 #profiles{margin:18px 0;padding:16px}#profiles .terrainBar{margin:10px 0}#profiles label{margin:0 auto 0 0}#profiles select{width:auto}#profiles h3{margin-bottom:4px}#longPlot{cursor:crosshair}#generate,#analyze{color:white;background:#08665d}#profiles button{font-size:14px}
@@ -18,30 +22,34 @@
 <style>
 header{flex-wrap:wrap}header button{background:transparent;color:white;border:1px solid #749493;padding:7px 13px}header button[aria-pressed=true]{background:#dbf2e7;color:#123f40}#atlas{height:clamp(440px,66vh,820px);isolation:isolate;background:#dde8e6;border-radius:12px}#tools{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}#tools button{font-size:14px;padding:8px}#where{width:100%;padding:10px;border-radius:6px;border:1px solid #799996}#mapview .layout{grid-template-columns:306px 1fr}#mapview aside{padding:18px}#mapview select{width:100%}#mapview hr{margin:14px 0}#readout{font-size:14px}button:disabled{opacity:.52;cursor:default}#mapview p{margin:9px 0}#notice{color:#8b3805}#atlas .leaflet-control-attribution{max-width:75vw}#selected{overflow-wrap:anywhere}#mapview h1{margin-bottom:22px}@media(max-width:800px){#mapview .layout{grid-template-columns:1fr}header a{display:none}header b{width:100%}#mapview aside{padding:15px}#atlas{height:55vh}}
 </style>
-<main id="mapview"><small>FLUVIAL GEOMORPHOLOGY &nbsp; / &nbsp; 1.5</small><h1>Study area</h1>
-<p class="guide15"><b>Lower 48 states</b> · Find a location, then zoom in and select a blue stream or draw a centerline. Buffer the reach or draw a boundary, then choose Get terrain. Hydrology and flood playback still use the Ipswich example.</p>
+<main id="mapview"><small>FLUVIAL GEOMORPHOLOGY &nbsp; / &nbsp; 1.5.1</small><h1>Study area</h1>
+<p class="guide15"><b>Choose a river in the lower 48.</b> Zoom in, click the upstream point on a blue stream, then click the downstream point. Review the suggested boundary before choosing <b>Get terrain</b>.</p>
 <div class="layout"><aside>
-<form id="search"><label for="where">River and state, address, coordinates or USGS gage</label><input id="where" placeholder="Platte River, NE or 01102000" required maxlength="220"><div id="tools"><button id="find">Find location</button><button type="button" id="home">Ipswich example</button></div></form>
-<button id="usa">Lower 48 overview</button>
+<form id="search"><label for="where">River and state, address, coordinates or USGS gage</label><input id="where" placeholder="Platte River, NE or 01102000" required maxlength="220"><div id="tools"><button id="find">Find location</button><button type="button" id="usa">Lower 48 overview</button></div></form>
+
+<h2>1. Select a reach</h2>
+<label><input type="checkbox" id="streams" checked> USGS stream network</label>
+<p id="flow" role="status"></p>
+<div class="bar"><button id="trace">Pick two points</button><button id="sketch">Draw reach</button></div>
+<label for="choices">Or select a segment</label><select id="choices"><option>None</option></select><p id="selected"></p>
+<h2>2. Study boundary</h2>
+<label for="boundMode">Boundary method</label>
+<select id="boundMode"><option value="auto">Adapt to valley terrain</option><option value="fixed">Fixed width</option></select>
+<div id="fixedPanel" hidden><label for="bufferWidth">Buffer each side</label> <input type="number" id="bufferWidth" step="any" min="0.01" value="200"> <span id="bufferUnit">ft</span></div>
+<p id="methodNote">Uses USGS terrain on both banks. Width varies with valley relief, slope and the width of low ground. This is a suggested study area.</p>
+<button id="makeBuffer" disabled>Estimate boundary</button>
+<div id="readout" role="status">No boundary yet</div>
+<div class="bar"><button id="edit" disabled>Edit</button><button id="clear" disabled>Clear</button><button id="exportGeo" disabled>Export GeoJSON ↓</button></div>
+<details><summary>Draw or import a boundary</summary><div class="bar"><button id="polygon">Polygon</button><button id="box">Rectangle</button></div><label for="geo">Import GeoJSON</label><input id="geo" type="file" accept=".geojson,.json"></details>
+<hr><h2>Map layers</h2>
+<label for="base">Basemap</label><select id="base"><option>Street map</option><option>Aerial imagery</option><option>USGS topographic</option></select>
 <hr><label><input type="checkbox" id="activeGages" checked> <span class="gageKey" aria-hidden="true"></span> <b>Active USGS gages</b></label>
 <p id="gageStatus" role="status"></p><small>USGS stream sites with a stage or discharge reading in the past 48 hours. Missing symbols can mean reporting gaps. Select a gage for details.</small><hr>
+<button id="gages">All stream sites in boundary</button><small> Purple circles include historical sites.</small><p id="sites" role="status"></p>
+<hr><details><summary>Ipswich examples</summary><button id="home">Gage 01102000</button>
 <button id="corridor" style="margin:10px 0">US 1 to County Street</button>
 <p id="corridorInfo" hidden>12.4 river miles · 200 ft each side, widened around Ipswich River Wildlife Sanctuary. Get terrain loads the 10 m overview. The single fitted slope and gage scenario are unsuitable for this entire reach. Use the short Ipswich example for event maps.</p>
-<label for="base">Basemap</label><select id="base"><option>Street map</option><option>Aerial imagery</option><option>USGS topographic</option></select>
-<hr><h2>Study boundary</h2>
-<p>Draw on the map or import a GeoJSON polygon.</p>
-<div class="bar" style="margin:10px 0"><button id="polygon">Polygon</button><button id="box">Rectangle</button><button id="edit" disabled>Edit</button><button id="clear" disabled>Clear</button></div>
-<div id="readout" role="status">No boundary yet</div>
-<label for="geo">Import GeoJSON</label><input id="geo" type="file" accept=".geojson,.json">
-<hr><button id="gages">All stream sites in boundary</button><small> Purple circles include historical sites. Only blue-and-white quartered circles indicate recent reporting.</small><p id="sites" role="status"></p><hr><label><input type="checkbox" id="streams" checked> USGS stream network</label>
-<p id="flow" role="status"></p><label for="choices">Selected reach</label><select id="choices"><option>None</option></select>
-<p id="selected"></p>
-<div class="bar"><button id="trace">Trace reach</button><button id="sketch">Draw reach</button></div>
-<p id="routeStatus" role="status">Trace between two points on connected blue lines. Check the highlighted route before buffering.</p>
-<label for="bufferWidth">Buffer each side</label>
-<input type="number" id="bufferWidth" step="any" min="0.01" value="200"> <span id="bufferUnit">ft</span>
-<button id="makeBuffer" disabled>Buffer reach</button>
-<button id="exportGeo" disabled>Export GeoJSON ↓</button>
+<small>Hydrology and flood playback use the Ipswich example.</small></details>
 </aside><div><div class="terrainBar"><b>USGS 3DEP</b>
 <select id="resolution" aria-label="DEM resolution"><option value="1">1 m</option><option value="10" selected>~10 m</option></select>
 <button id="retrieve">Get terrain</button>
@@ -50,6 +58,9 @@ header{flex-wrap:wrap}header button{background:transparent;color:white;border:1p
 <p id="progress" role="status">Draw a boundary to retrieve terrain.</p>
 <div id="detailsDEM" hidden><div class="terrainBar"><span id="low"></span><span id="ramp"></span><span id="high"></span><label>Opacity <input id="alpha" type="range" min="0" max="100" value="85"></label></div>
 <small id="metadata"></small> <a id="sourceDEM" target="_blank" rel="noopener">Source tile ↗</a></div>
+<div class="bar"><label><input type="checkbox" id="nfhl"> <b>FEMA flood zones (NFHL)</b></label> <span id="femaStatus" role="status"></span><a href="https://msc.fema.gov/portal/home" target="_blank" rel="noopener">FEMA Map Service Center ↗</a></div>
+<div id="femaKey" hidden></div>
+<p id="routeStatus" class="guide15" role="status">Zoom in and click the upstream end on a blue stream.</p>
 <div id="atlas" aria-label="Interactive study map"></div><p id="ipswichRef" hidden><a href="https://waterdata.usgs.gov/monitoring-location/USGS-01102000/" target="_blank" rel="noopener">USGS 01102000 · Ipswich River near Ipswich, MA ↗</a><br>USGS gage/land-surface altitude · 19.83 ft (6.044 m) NAVD88. This station reference is separate from DEM elevations and current water level.</p><section id="profiles">
 <small>03 &nbsp; / &nbsp; TERRAIN ANALYSIS</small><h2>River profiles</h2>
 <p>Use a selected stream or draw a line in station order. Click the final point again to finish.</p>
@@ -367,5 +378,5 @@ $('reset').click();unitsChanged()
 <script src="https://cdn.jsdelivr.net/npm/proj4@2.12.1/dist/proj4.js"></script>
 <script src="ipswich.js"></script><script src="hydrology.js?v=10"></script><script src="bankfull.js?v=08"></script>
 <script src="rem.js?v=14"></script><script src="profiles.js?v=14c"></script>
-<script src="terrain.js?v=14c"></script>
-<script src="regional.js?v=07"></script><script src="sensitivity.js?v=08"></script><script src="nation.js?v=15b"></script><script src="map.js?v=15b"></script><script defer src="https://cdn.jsdelivr.net/npm/@turf/turf@7.2.0/turf.min.js"></script></html>
+<script src="terrain.js?v=151"></script>
+<script src="regional.js?v=07"></script><script src="sensitivity.js?v=08"></script><script src="nation.js?v=15b"></script><script src="valley.js?v=151"></script><script src="map.js?v=151"></script><script defer src="https://cdn.jsdelivr.net/npm/@turf/turf@7.2.0/turf.min.js"></script></html>

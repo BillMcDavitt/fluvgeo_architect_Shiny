@@ -60,15 +60,53 @@ function initMap(){
  if(data.features.length>=100)sites.append(' First 100 records only.')
  }catch{if(id===queryId)sites.textContent='USGS station search unavailable. Please retry.'}
  }
+ floodHazards(map)
  gageLayer(map,$('activeGages'),$('gageStatus'))
  const routeMsg=t=>$('routeStatus').textContent=t
- let tracing=false,origin,firstPin
+ let tracing=false,origin,firstPin,job,history=[]
+ const guides=L.layerGroup().addTo(map)
+ function cancelEstimate(){job?.abort();job=null}
+ function showMethod(){
+  const fixed=$('boundMode').value==='fixed'
+  $('fixedPanel').hidden=!fixed;$('methodNote').hidden=fixed
+  $('makeBuffer').textContent=fixed?'Buffer reach':'Estimate boundary'
+ }
+ $('boundMode').onchange=()=>{cancelEstimate();showMethod();update();routeMsg('Apply the selected method to update the boundary.')}
+ async function estimate(){
+  if(!selected||tool)return
+  if(boundary&&!confirm('Replace this study boundary with a terrain-based estimate?'))return routeMsg('Previous boundary retained. Check alignment with the selected reach.')
+  cancelEstimate()
+  const ctrl=job=new AbortController()
+  routeMsg('Sampling USGS terrain along both banks…');update()
+  try{
+   const result=await valleyBoundary(selected,ctrl.signal)
+   if(ctrl.signal.aborted)return
+   job=null
+   const poly=L.polygon(result.ring.slice(0,-1).map(([x,y])=>[y,x]),style)
+   replace(poly)
+   const widths=result.sections.flatMap(o=>[o.left,o.right])
+   const fmt=v=>Math.round(v*(unitName()==='ft'?1/.3048:1))
+   for(const o of result.sections){
+    const line=L.polyline([o.a,o.b].map(([x,y])=>[y,x]),{weight:o.limited?2:1,opacity:o.limited?.78:.42,color:o.limited?'#a33758':'#18574c',interactive:false})
+    guides.addLayer(line)
+   }
+   map.fitBounds(poly.getBounds(),{padding:[25,25],maxZoom:17})
+   routeMsg('Suggested width per bank '+fmt(Math.min(...widths))+'–'+fmt(Math.max(...widths))+' '+unitName()+
+    ' across '+result.sections.length+' sections (~'+result.step+' m terrain). '+
+    (result.capped?result.capped+' sections in rose reached a sampling or data limit. Check for omitted low ground. ':'')+
+    'Review and edit before getting terrain. This is not a flood boundary.')
+  }catch(e){
+   if(!ctrl.signal.aborted)routeMsg((e.message?.startsWith('Use a reach')?e.message:'Could not estimate the valley from USGS terrain.')+' Try a shorter reach, fixed width or a drawn boundary.')
+  }finally{if(job===ctrl){job=null;update()}}
+ }
+ function auto(){if($('boundMode').value==='auto')estimate();else routeMsg('Check the orange line, then choose Buffer reach.')}
+
  function endTrace(){
-  tracing=false;origin=null;firstPin?.remove();firstPin=null;$('trace').textContent='Trace reach'
+  history=[];tracing=false;origin=null;firstPin?.remove();firstPin=null;$('trace').textContent='Pick two points'
  }
  function resetLocation(){
   if((boundary||selected)&&!confirm('Clear the current reach and boundary to move to another location? Export first to save your work.'))return false
-  stop();choose(null);marker?.remove();boundary?.remove();boundary=null;update();refresh();say('');routeMsg('Select a stream or draw a centerline.')
+  stop();choose(null);guides.clearLayers();marker?.remove();boundary?.remove();boundary=null;update();refresh();say('');routeMsg('Click upstream then downstream, or draw a centerline.')
   return true
  }
  $('usa').onclick=()=>{if(resetLocation())map.fitBounds([[24.4,-125],[49.5,-66.8]])}
@@ -77,25 +115,27 @@ function initMap(){
   if(tracing){endTrace();routeMsg('Trace cancelled.');return}
   stop()
   if(!$('streams').checked||map.getZoom()<13)return routeMsg('Show the stream network and zoom to level 13 or closer.')
-  tracing=true;$('trace').textContent='Cancel trace';routeMsg('Click a blue line at the upstream end, then at the downstream end. Keep both points in view.')
+  tracing=true;$('trace').textContent='Cancel trace';routeMsg('Click a blue line at the upstream end, then at the downstream end. Pan along the reach if needed.')
  }
  function pick(f,e,idx){
   if(tool)return
-  if(!tracing){choose(f);$('choices').value=String(idx);return}
+  if(!tracing){$('trace').click();examplePending=false}
+  if(!tracing)return
   const hit={feature:f,point:[e.latlng.lng,e.latlng.lat]}
   if(!origin){origin=hit;firstPin=L.circleMarker(e.latlng,{interactive:false,radius:6,color:'#a94100'}).addTo(map);routeMsg('Now click the downstream end on a blue line.');return}
-  const lines=features.filter(g=>g!==selected||g===origin.feature||g===f)
+  const lines=[...new Set([...history,...features.filter(g=>g!==selected),origin.feature,f])]
   const path=traceReach(lines,origin,hit)
   endTrace()
   if(!path)return routeMsg('No connected route in this view. Try a shorter reach or draw it manually.')
   choose({type:'Feature',properties:{NAME:'Traced reach'},geometry:{type:'LineString',coordinates:path}})
-  refresh();routeMsg('Shortest connected route highlighted. Check direction and tributaries before buffering.')
+  refresh();auto()
  }
  let widthM=60.96
  function showWidth(){$('bufferUnit').textContent=unitName();$('bufferWidth').value=+(widthM/(unitName()==='ft'?.3048:1)).toFixed(2)}
  showWidth();window.addEventListener('displayunits',showWidth)
  $('bufferWidth').oninput=()=>{widthM=+$('bufferWidth').value*(unitName()==='ft'?.3048:1)}
  $('makeBuffer').onclick=()=>{
+  if($('boundMode').value==='auto')return estimate()
   if(!selected||!Number.isFinite(widthM)||widthM<1||widthM>5000)return routeMsg('Use a width from 1 to 5,000 m (3.29 to 16,404 ft).')
   if(!window.turf)return routeMsg('Buffer tool unavailable. Reload or draw a polygon.')
   try{
@@ -113,7 +153,7 @@ function initMap(){
  if(boundary&&!confirm('Replace the current boundary with the Ipswich example?'))return
  marker?.remove();stop();choose(null);map.setView(home,16)
  replace(L.polygon([[42.6613,-70.8975],[42.6616,-70.8925],[42.6602,-70.8898],[42.6582,-70.8908],[42.6579,-70.8965]],style))
- boundary.example=true;update();examplePending=true;map.fitBounds(boundary.getBounds(),{padding:[28,28]})
+ routeMsg('Ipswich gage example. Select Get terrain to continue.');boundary.example=true;update();examplePending=true;map.fitBounds(boundary.getBounds(),{padding:[28,28]})
  }
  $('corridor').onclick=async()=>{
  if(boundary&&!confirm('Replace the current study area with the US 1 to County Street corridor?'))return
@@ -127,7 +167,7 @@ function initMap(){
  stop();choose(null)
  const polygon=L.geoJSON(area).getLayers()[0]
  polygon.corridor=true
- replace(polygon);choose(channel)
+ replace(polygon);choose(channel);routeMsg('Saved Ipswich example boundary. Estimate boundary to compare a terrain-based alternative.')
  map.fitBounds(polygon.getBounds(),{padding:[24,24]});refresh()
  }catch{say('Could not load the corridor. Please retry.')}
  finally{$('corridor').disabled=false}
@@ -159,7 +199,7 @@ function initMap(){
  finally{setTimeout(()=>$('find').disabled=false,1100)}
  }
  function update(){
- $('makeBuffer').disabled=!selected||!!tool||!!boundary?.editing?.enabled()
+ $('makeBuffer').disabled=!!job||!selected||!!tool||!!boundary?.editing?.enabled()
  $('ipswichRef').hidden=!boundary?.corridor&&!boundary?.example
  const signature=JSON.stringify(boundary?.getLatLngs())
  if(previousRing!==signature){queryId++;stations.clearLayers();$('sites').textContent='';previousRing=signature}
@@ -173,23 +213,24 @@ function initMap(){
  $('readout').textContent=boundary?(unitName()==='m'?(area/10000).toFixed(3)+' ha (approx.)':(area/4046.85642).toFixed(3)+' acres (approx.)'):'No boundary yet'
  }
  function stop(){
- endTrace()
+ cancelEstimate();endTrace()
  tool?.disable();tool=null
  boundary?.editing.disable()
  $('edit').textContent='Edit'
- $('help').textContent='Select a blue stream segment to highlight it in orange.'
+ $('help').textContent='Click upstream then downstream on the blue network. Check the orange route before using the boundary.'
  update()
  }
  function replace(layer){
+ guides.clearLayers()
  examplePending=false
  stop();boundary?.remove()
  layer.options.interactive=false;boundary=layer.setStyle(style).addTo(map)
- boundary.on('edit',update);update();say('')
+ boundary.on('edit',()=>{guides.clearLayers();update()});update();say('')
  }
  map.on('draw:created',e=>{
- if(e.layerType!=='polyline')return replace(e.layer)
+ if(e.layerType!=='polyline'){replace(e.layer);routeMsg('Drawn boundary ready. Select Get terrain.');return}
  const f=e.layer.toGeoJSON(9);f.properties.NAME='Drawn centerline'
- stop();choose(f);refresh()
+ stop();choose(f);refresh();auto()
  })
  if($('drawLine'))$('drawLine').onclick=()=>{
  stop();drawingLine=true;examplePending=false
@@ -197,7 +238,7 @@ function initMap(){
  tool.enable();update()
  $('help').textContent='Click along the channel. Click the last point again to finish, or Esc to cancel.'
  }
- map.on('draw:drawstop',()=>{tool=null;if(drawingLine){drawingLine=false;update();$('help').textContent='Select a stream or draw a centerline.';return}update();$('help').textContent='Use Edit to drag the boundary vertices.'})
+ map.on('draw:drawstop',()=>{tool=null;if(drawingLine){drawingLine=false;update();$('help').textContent='Click upstream then downstream, or draw a centerline.';return}update();$('help').textContent='Use Edit to drag the boundary vertices.'})
  function start(kind){
  stop()
  tool=new L.Draw[kind](map,{shapeOptions:style,allowIntersection:false})
@@ -211,7 +252,7 @@ function initMap(){
  stop();boundary.editing.enable();update();$('edit').textContent='Done'
  $('help').textContent='Drag handles to reshape the boundary. Choose Done when finished.'
  }
- $('clear').onclick=()=>{stop();boundary.remove();boundary=null;update()}
+ $('clear').onclick=()=>{stop();guides.clearLayers();boundary.remove();boundary=null;update();routeMsg('Boundary cleared.')}
  $('geo').onchange=async e=>{
  const f=e.target.files[0];if(!f)return
  try{
@@ -231,23 +272,26 @@ function initMap(){
  const layer=g=>L.geoJSON(g).getLayers()[0]
  if(poly.length)replace(layer(poly[0]))
  if(line)choose({type:'Feature',properties:{GNIS_NAME:'Imported reach'},geometry:line})
- refresh();map.fitBounds(layer(poly[0]||line).getBounds(),{maxZoom:17});say('')
+ refresh();map.fitBounds(layer(poly[0]||line).getBounds(),{maxZoom:17});say('');routeMsg(poly.length?'Imported boundary ready.':'Imported reach ready. Estimate or draw a boundary.')
  }catch{say('Use WGS84 GeoJSON with one simple closed polygon without holes and/or one reach. Limit 2 MB.')}
  e.target.value=''
  }
  function label(f){const p=f.properties;return (p.NAME||p.GNIS_NAME||p.gnis_name||'Unnamed flowline')+' '+(p.OBJECTID||p.objectid||'')}
  function choose(f){
  if(tool)return
- endTrace();examplePending=false;selected=f;profiles?.reach(f);highlight.clearLayers()
+ cancelEstimate();endTrace();examplePending=false;selected=f;profiles?.reach(f);highlight.clearLayers()
  if(f)L.geoJSON(f,{style:{weight:6,color:'#ee690d'},interactive:false}).addTo(highlight)
  $('selected').textContent=f?label(f):''
  $('choices').value=String(features.indexOf(f))
  update()
  }
  let features=[]
- $('choices').onchange=()=>choose(features[+$('choices').value])
+ $('choices').onchange=()=>{choose(features[+$('choices').value]);if(selected)auto()}
  function refresh(){
- if(tracing){endTrace();routeMsg("Map view changed. Start a new trace with both ends in view.")}
+ if(tracing&&origin){
+  history.push(...features.filter(f=>f!==selected))
+  if(!$('streams').checked||history.length>4000){endTrace();routeMsg('Trace stopped. Show streams and select a shorter reach.')}
+ }
  clearTimeout(timer);request?.abort();streams.clearLayers()
  features=selected?[selected]:[]
  $('choices').replaceChildren(new Option('None','-1'))
@@ -271,7 +315,7 @@ function initMap(){
  if(!source)throw Error()
  if(ctrl.signal.aborted)return
  for(const f of data.features){
- if(!f.geometry)continue
+ if(!['LineString','MultiLineString'].includes(f.geometry?.type))continue
  const idx=features.push(f)-1
  $('choices').add(new Option(label(f),String(idx)))
  L.geoJSON(f,{style:{weight:4,color:'#1274d3'},onEachFeature:(_,l)=>l.on('click',e=>pick(f,e,idx))}).addTo(streams)
